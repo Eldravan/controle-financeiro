@@ -1,0 +1,77 @@
+# Instalador do Windows (NSIS). O app não tem atualização automática nem
+# qualquer publicação: nada é enviado para a internet.
+appId: br.pessoal.controlefinanceiro
+productName: Controle Financeiro
+copyright: Uso pessoal
+directories:
+  buildResources: build
+  output: dist
+files:
+  - out/**
+  - '!**/*.map'
+  - package.json
+asar: true
+npmRebuild: false
+publish: null
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+  icon: build/icon.ico
+  executableName: ControleFinanceiro
+
+# Linux (Linux Mint e outros): AppImage, um único arquivo executável.
+# Dados em ~/.config/Controle Financeiro/financas.db.
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+  icon: build/icon.png
+  executableName: controle-financeiro
+  category: Office
+  synopsis: Controle financeiro pessoal 100% offline
+  maintainer: Controle Financeiro <uso.pessoal@localhost>
+  desktop:
+    entry:
+      Name: Controle Financeiro
+      Comment: Controle financeiro pessoal 100% offline
+      Categories: Office;Finance;
+      StartupWMClass: Controle Financeiro
+
+appImage:
+  artifactName: Controle-Financeiro-${version}-x86_64.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  allowElevation: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Controle Financeiro
+  uninstallDisplayName: Controle Financeiro
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerLanguages: [pt_BR]
+  language: '1046'
+  # Os dados ficam em %APPDATA%\Controle Financeiro e NÃO são apagados ao desinstalar.
+  deleteAppDataOnUninstall: false
+  artifactName: Controle-Financeiro-Setup-${version}.${ext}
+
+# Versão portátil: um único .exe que roda sem instalar (usa os mesmos dados em %APPDATA%).
+portable:
+  artifactName: Controle-Financeiro-Portatil-${version}.${ext}
+
+# Endurecimento do executável (Electron Fuses).
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  loadBrowserProcessSpecificV8Snapshot: false
+  grantFileProtocolExtraPrivileges: false

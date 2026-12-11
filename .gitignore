@@ -1,0 +1,19 @@
+# Dependências e saídas de build
+node_modules/
+out/
+dist/
+
+# Arquivos gerados durante o build do manual
+docs/manual/
+
+# Bancos de dados locais (nunca versionar dados pessoais)
+*.db
+*.db-wal
+*.db-shm
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
