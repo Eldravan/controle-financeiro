@@ -14,6 +14,7 @@ import { PlanningService } from './planningService'
 import { ReportService } from './reportService'
 import { CategoryService } from './categoryService'
 import { SettingsService } from './settingsService'
+import { SpreadsheetService } from './spreadsheetService'
 import { TransactionService } from './transactionService'
 import { TransferService } from './transferService'
 
@@ -30,6 +31,7 @@ export interface Services {
   patrimony: PatrimonyService
   planning: PlanningService
   reports: ReportService
+  spreadsheet: SpreadsheetService
   movements: {
     list: (filter: MovementFilter) => MovementRow[]
     summary: (filter: MovementFilter) => MovementSummary
@@ -64,6 +66,7 @@ export function createServices(
     patrimony,
     planning,
     reports: new ReportService(db, today, { settings, accounts, benefits, cards, debts, investments, patrimony, planning }),
+    spreadsheet: new SpreadsheetService(db, today, { accounts, patrimony }),
     movements: {
       list: (f) => movements.list(movementFilterSchema.parse(f)),
       summary: (f) => movements.summary(movementFilterSchema.parse(f))
