@@ -43,6 +43,12 @@ import type {
 } from './schemas/investments'
 import type { BudgetInput, BudgetView, Dashboard, Report, ReportRange } from './schemas/planning'
 import type { DebtInput, DebtPaymentInput, DebtPaymentView, DebtsSummary, DebtView } from './schemas/debts'
+import type {
+  SpreadsheetAnalysis,
+  SpreadsheetImportInput,
+  SpreadsheetImportResult,
+  SpreadsheetSaveResult
+} from './schemas/spreadsheet'
 
 export interface AppInfo {
   version: string
@@ -132,6 +138,15 @@ export interface IpcContract {
   'budget:copyPrevious': { input: { month: string }; output: BudgetView }
   'dashboard:get': { input: { month: string }; output: Dashboard }
   'reports:get': { input: ReportRange; output: Report }
+
+  /** Abre o diálogo "Salvar como" no processo principal; a interface nunca vê caminhos. */
+  'spreadsheet:template': { input: void; output: SpreadsheetSaveResult }
+  'spreadsheet:export': { input: void; output: SpreadsheetSaveResult }
+  /** Abre o diálogo "Abrir" e analisa a planilha; null se o usuário cancelar. */
+  'spreadsheet:analyze': { input: void; output: SpreadsheetAnalysis | null }
+  /** Só aceita o token da última análise; os dados vêm do processo principal. */
+  'spreadsheet:import': { input: SpreadsheetImportInput; output: SpreadsheetImportResult }
+  'spreadsheet:cancel': { input: void; output: void }
 }
 
 export type IpcChannel = keyof IpcContract
@@ -207,7 +222,12 @@ export const IPC_CHANNELS = [
   'budget:delete',
   'budget:copyPrevious',
   'dashboard:get',
-  'reports:get'
+  'reports:get',
+  'spreadsheet:template',
+  'spreadsheet:export',
+  'spreadsheet:analyze',
+  'spreadsheet:import',
+  'spreadsheet:cancel'
 ] as const satisfies readonly IpcChannel[]
 
 /** Resposta padronizada: erros de negócio chegam à interface com mensagem legível. */

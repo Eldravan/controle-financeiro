@@ -6,6 +6,7 @@ import { migrate } from './db/migrator'
 import { registerIpcHandlers } from './ipc'
 import { setSenderGuard } from './ipc/register'
 import { createServices } from './services'
+import { createSpreadsheetFiles } from './spreadsheet/fileDialogs'
 import type { Theme } from '@shared/schemas/settings'
 
 /**
@@ -172,7 +173,8 @@ app.whenReady().then(() => {
   registerIpcHandlers(services, {
     onSettingsChanged: (s) => {
       nativeTheme.themeSource = toThemeSource(s.theme)
-    }
+    },
+    files: createSpreadsheetFiles(() => mainWindow)
   })
 
   registerAppProtocol()

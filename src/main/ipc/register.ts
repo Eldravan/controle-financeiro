@@ -20,22 +20,50 @@ export function setSenderGuard(guard: SenderGuard): void {
  */
 export function handle<C extends IpcChannel>(channel: C, schema: ZodType, handler: Handler<C>): void {
   ipcMain.handle(channel, (event, raw: unknown): IpcResult<IpcOutput<C>> => {
-    if (!isTrustedSender(event)) {
-      return { ok: false, error: 'Origem da solicitação não autorizada.' }
-    }
-    const parsed = schema.safeParse(raw)
-    if (!parsed.success) {
-      return { ok: false, error: formatZodError(parsed.error) }
-    }
+    const checked = check<C>(event, schema, raw)
+    if (!checked.ok) return checked
     try {
-      return { ok: true, data: handler(parsed.data as IpcInput<C>) }
+      return { ok: true, data: handler(checked.input) }
     } catch (err) {
-      if (err instanceof DomainError) return { ok: false, error: err.message }
-      if (err instanceof z.ZodError) return { ok: false, error: formatZodError(err) }
-      console.error(`[ipc] erro em ${channel}:`, err)
-      return { ok: false, error: 'Ocorreu um erro inesperado ao processar a operação.' }
+      return toError(channel, err)
     }
   })
+}
+
+type AsyncHandler<C extends IpcChannel> = (input: IpcInput<C>) => Promise<IpcOutput<C>>
+
+/**
+ * Igual a handle, para operações que esperam o usuário ou o disco (diálogos de arquivo).
+ * Remetente e entrada são conferidos ANTES de qualquer diálogo abrir.
+ */
+export function handleAsync<C extends IpcChannel>(channel: C, schema: ZodType, handler: AsyncHandler<C>): void {
+  ipcMain.handle(channel, async (event, raw: unknown): Promise<IpcResult<IpcOutput<C>>> => {
+    const checked = check<C>(event, schema, raw)
+    if (!checked.ok) return checked
+    try {
+      return { ok: true, data: await handler(checked.input) }
+    } catch (err) {
+      return toError(channel, err)
+    }
+  })
+}
+
+function check<C extends IpcChannel>(
+  event: IpcMainInvokeEvent,
+  schema: ZodType,
+  raw: unknown
+): { ok: true; input: IpcInput<C> } | { ok: false; error: string } {
+  if (!isTrustedSender(event)) return { ok: false, error: 'Origem da solicitação não autorizada.' }
+  const parsed = schema.safeParse(raw)
+  if (!parsed.success) return { ok: false, error: formatZodError(parsed.error) }
+  return { ok: true, input: parsed.data as IpcInput<C> }
+}
+
+function toError(channel: string, err: unknown): { ok: false; error: string } {
+  if (err instanceof DomainError) return { ok: false, error: err.message }
+  if (err instanceof z.ZodError) return { ok: false, error: formatZodError(err) }
+  console.error(`[ipc] erro em ${channel}:`, err)
+  return { ok: false, error: 'Ocorreu um erro inesperado ao processar a operação.' }
 }
 
 /** Esquema para canais sem entrada. */

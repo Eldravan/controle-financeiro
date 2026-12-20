@@ -8,6 +8,7 @@ import { useSettings } from '@renderer/app/SettingsContext'
 import { call } from '@renderer/lib/api'
 import { Card, CardHeader } from '@renderer/components/ui/Card'
 import { SegmentedControl, SettingRow, Switch, selectClass } from '@renderer/components/ui/Controls'
+import { SpreadsheetSection } from './SpreadsheetSection'
 
 const THEME_OPTIONS = [
   { value: 'claro', label: 'Claro', icon: <Sun className="h-4 w-4" /> },
@@ -100,6 +101,8 @@ export function SettingsPage(): ReactNode {
           </SettingRow>
         </div>
       </Card>
+
+      <SpreadsheetSection />
 
       <Card>
         <CardHeader title="Privacidade e dados" />

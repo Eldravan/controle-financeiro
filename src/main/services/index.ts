@@ -37,6 +37,8 @@ export interface Services {
     summary: (filter: MovementFilter) => MovementSummary
   }
   appInfo: () => AppInfo
+  /** Data de hoje (ISO) usada pelos serviços. */
+  today: () => string
 }
 
 export function createServices(
@@ -57,6 +59,7 @@ export function createServices(
   const transactions = new TransactionService(db)
   const transfers = new TransferService(db)
   return {
+    today,
     settings,
     accounts,
     categories,

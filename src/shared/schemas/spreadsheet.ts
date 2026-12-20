@@ -64,3 +64,6 @@ export interface SpreadsheetImportResult {
   totalCreated: number
   sheets: Array<{ sheet: string; created: number }>
 }
+
+/** Resultado de salvar uma planilha: só o nome do arquivo, nunca o caminho. */
+export type SpreadsheetSaveResult = { saved: false } | { saved: true; fileName: string }
