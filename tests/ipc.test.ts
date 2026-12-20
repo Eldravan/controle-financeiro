@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { IPC_CHANNELS, type IpcResult } from '@shared/ipc'
 import { createServices } from '../src/main/services'
 import { createTestDb } from './helpers'
+import { pngHeader } from './images'
 
 type Fn = (event: unknown, input: unknown) => IpcResult<unknown> | Promise<IpcResult<unknown>>
 const handlers = new Map<string, Fn>()
@@ -24,6 +25,10 @@ const files = {
   async open(): Promise<{ fileName: string; content: Uint8Array } | null> {
     if (this.openGate) await this.openGate
     return this.openAnswer
+  },
+  imageAnswer: null as Uint8Array | null,
+  async openImage(): Promise<Uint8Array | null> {
+    return this.imageAnswer
   }
 }
 
@@ -35,7 +40,8 @@ beforeAll(async () => {
   const { setSenderGuard } = await import('../src/main/ipc/register')
   setSenderGuard((e) => (e as unknown as { trusted: boolean }).trusted)
   registerIpcHandlers(createServices(createTestDb(), { version: 'test', databasePath: ':memory:' }, () => '2026-12-11'), {
-    files
+    files,
+    processPhoto: async () => pngHeader(200, 100)
   })
 })
 
@@ -137,9 +143,38 @@ describe('Canais da planilha', () => {
     files.openAnswer = null
     const first = call('spreadsheet:analyze')
     const second = await call('spreadsheet:export')
-    expect(second).toEqual({ ok: false, error: 'Já existe uma operação de planilha em andamento.' })
+    expect(second).toEqual({ ok: false, error: 'Já existe uma janela de arquivo aberta. Termine ou cancele ela primeiro.' })
     release()
     expect(await first).toEqual({ ok: true, data: null })
     files.openGate = null
+  })
+})
+
+describe('Canais do perfil', () => {
+  const call = async (channel: string, input?: unknown): Promise<IpcResult<unknown>> => handlers.get(channel)!(trusted, input)
+
+  it('começa vazio, como na 1.0', async () => {
+    expect(await call('profile:get')).toEqual({ ok: true, data: { name: null, photoDataUrl: null } })
+  })
+
+  it('troca o nome e recusa nome longo demais', async () => {
+    expect(await call('profile:setName', { name: '  Ana   Maria ' })).toEqual({ ok: true, data: { name: 'Ana Maria', photoDataUrl: null } })
+    expect((await call('profile:setName', { name: 'x'.repeat(61) })).ok).toBe(false)
+    expect((await call('profile:setName', { name: 'Ana', photo: 'x' })).ok).toBe(false)
+  })
+
+  it('foto: cancelar não muda nada; escolher grava; remover apaga', async () => {
+    files.imageAnswer = null
+    expect(await call('profile:choosePhoto')).toEqual({ ok: true, data: null })
+    files.imageAnswer = pngHeader(1200, 800)
+    const r = (await call('profile:choosePhoto')) as { ok: true; data: { photoDataUrl: string } }
+    expect(r.data.photoDataUrl).toMatch(/^data:image\/png;base64,/)
+    const removed = (await call('profile:removePhoto')) as { ok: true; data: { photoDataUrl: string | null } }
+    expect(removed.data.photoDataUrl).toBeNull()
+  })
+
+  it('arquivo que não é imagem vira mensagem em português', async () => {
+    files.imageAnswer = new TextEncoder().encode('não sou uma imagem, só pareço com uma')
+    expect(await call('profile:choosePhoto')).toEqual({ ok: false, error: 'Este arquivo não é uma imagem PNG, JPG ou WebP válida.' })
   })
 })

@@ -2,16 +2,19 @@ import { app, dialog, type BrowserWindow } from 'electron'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import { DomainError } from '@shared/errors'
-import type { SpreadsheetFiles } from '../ipc'
-import { MAX_FILE_BYTES } from './zipGuard'
+import type { FileDialogs } from './ipc'
+import { MAX_PHOTO_BYTES } from './services/profileService'
+import { MAX_FILE_BYTES } from './spreadsheet/zipGuard'
 
 const FILTERS = [{ name: 'Planilha do Excel', extensions: ['xlsx'] }]
 
+const IMAGE_FILTERS = [{ name: 'Imagem (PNG, JPG ou WebP)', extensions: ['png', 'jpg', 'jpeg', 'webp'] }]
+
 /**
- * Diálogos nativos de abrir/salvar .xlsx. O caminho escolhido nunca sai do
- * processo principal: a interface recebe só o nome do arquivo.
+ * Diálogos nativos de abrir/salvar. O caminho escolhido nunca sai do
+ * processo principal: a interface recebe no máximo o nome do arquivo.
  */
-export function createSpreadsheetFiles(getWindow: () => BrowserWindow | null): SpreadsheetFiles {
+export function createFileDialogs(getWindow: () => BrowserWindow | null): FileDialogs {
   return {
     async save(defaultName, content) {
       const win = getWindow()
@@ -58,6 +61,30 @@ export function createSpreadsheetFiles(getWindow: () => BrowserWindow | null): S
           isBusy(err)
             ? 'O arquivo está aberto em outro programa e não pôde ser lido. Feche-o e tente de novo.'
             : 'Não deu para ler o arquivo escolhido.'
+        )
+      }
+    },
+
+    async openImage() {
+      const win = getWindow()
+      const options = { title: 'Escolher foto de perfil', filters: IMAGE_FILTERS, properties: ['openFile' as const] }
+      const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+      const file = result.filePaths[0]
+      if (result.canceled || !file) return null
+      let info
+      try {
+        info = await stat(file)
+      } catch {
+        throw new DomainError('Não deu para abrir o arquivo escolhido.')
+      }
+      if (!info.isFile()) throw new DomainError('Escolha uma imagem PNG, JPG ou WebP.')
+      if (info.size > MAX_PHOTO_BYTES) throw new DomainError('A foto passa de 5 MB. Escolha uma imagem menor.')
+      try {
+        // Só o conteúdo segue adiante; o caminho é descartado aqui.
+        return await readFile(file)
+      } catch (err) {
+        throw new DomainError(
+          isBusy(err) ? 'A imagem está aberta em outro programa. Feche-a e tente de novo.' : 'Não deu para ler a imagem escolhida.'
         )
       }
     }

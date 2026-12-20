@@ -49,6 +49,7 @@ import type {
   SpreadsheetImportResult,
   SpreadsheetSaveResult
 } from './schemas/spreadsheet'
+import type { Profile, ProfileNameInput } from './schemas/profile'
 
 export interface AppInfo {
   version: string
@@ -147,6 +148,12 @@ export interface IpcContract {
   /** Só aceita o token da última análise; os dados vêm do processo principal. */
   'spreadsheet:import': { input: SpreadsheetImportInput; output: SpreadsheetImportResult }
   'spreadsheet:cancel': { input: void; output: void }
+
+  'profile:get': { input: void; output: Profile }
+  'profile:setName': { input: ProfileNameInput; output: Profile }
+  /** Abre o diálogo de imagem no processo principal; null se o usuário cancelar. */
+  'profile:choosePhoto': { input: void; output: Profile | null }
+  'profile:removePhoto': { input: void; output: Profile }
 }
 
 export type IpcChannel = keyof IpcContract
@@ -227,7 +234,11 @@ export const IPC_CHANNELS = [
   'spreadsheet:export',
   'spreadsheet:analyze',
   'spreadsheet:import',
-  'spreadsheet:cancel'
+  'spreadsheet:cancel',
+  'profile:get',
+  'profile:setName',
+  'profile:choosePhoto',
+  'profile:removePhoto'
 ] as const satisfies readonly IpcChannel[]
 
 /** Resposta padronizada: erros de negócio chegam à interface com mensagem legível. */

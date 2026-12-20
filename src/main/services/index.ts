@@ -1,3 +1,4 @@
+import { ProfileService } from './profileService'
 import type { AppInfo } from '@shared/ipc'
 import { todayIso } from '@shared/date'
 import { movementFilterSchema, type MovementFilter, type MovementRow, type MovementSummary } from '@shared/schemas/finance'
@@ -32,6 +33,7 @@ export interface Services {
   planning: PlanningService
   reports: ReportService
   spreadsheet: SpreadsheetService
+  profile: ProfileService
   movements: {
     list: (filter: MovementFilter) => MovementRow[]
     summary: (filter: MovementFilter) => MovementSummary
@@ -60,6 +62,7 @@ export function createServices(
   const transfers = new TransferService(db)
   return {
     today,
+    profile: new ProfileService(db),
     settings,
     accounts,
     categories,

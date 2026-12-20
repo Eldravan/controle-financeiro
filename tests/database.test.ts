@@ -23,6 +23,7 @@ const EXPECTED_TABLES = [
   'investments',
   'invoice_payments',
   'invoices',
+  'profile',
   'schema_migrations',
   'settings',
   'transactions',

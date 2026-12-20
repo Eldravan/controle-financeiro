@@ -3,6 +3,9 @@ import { NavLink } from 'react-router-dom'
 import { ChevronsLeft, ChevronsRight, Landmark, Plus } from 'lucide-react'
 import { NAV_ITEMS } from '@renderer/app/navigation'
 import { cn } from '@renderer/lib/cn'
+import { call } from '@renderer/lib/api'
+import { useData } from '@renderer/lib/data'
+import { Avatar } from '@renderer/components/ui/Avatar'
 
 interface SidebarProps {
   collapsed: boolean
@@ -12,6 +15,9 @@ interface SidebarProps {
 }
 
 export function Sidebar({ collapsed, canToggle, onToggle, onNewTransaction }: SidebarProps): ReactNode {
+  // Perfil é opcional: sem nome e sem foto, o topo fica igual ao da 1.0.
+  const { data: profile } = useData(() => call('profile:get'), [])
+  const hasProfile = !!profile && (!!profile.name || !!profile.photoDataUrl)
   return (
     <aside
       className={cn(
@@ -19,14 +25,23 @@ export function Sidebar({ collapsed, canToggle, onToggle, onNewTransaction }: Si
         collapsed ? 'w-[68px]' : 'w-64'
       )}
     >
-      <div className={cn('flex h-16 items-center gap-2.5 px-4', collapsed && 'justify-center px-0')}>
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
-          <Landmark className="h-5 w-5" />
-        </div>
+      <div
+        className={cn('flex h-16 items-center gap-2.5 px-4', collapsed && 'justify-center px-0')}
+        title={collapsed && profile?.name ? profile.name : undefined}
+      >
+        {hasProfile ? (
+          <Avatar profile={profile} className="h-9 w-9 text-sm" fallback={<Landmark className="h-5 w-5" />} />
+        ) : (
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
+            <Landmark className="h-5 w-5" />
+          </div>
+        )}
         {!collapsed && (
-          <div className="leading-tight">
-            <div className="text-sm font-semibold">Controle Financeiro</div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">Pessoal · offline</div>
+          <div className="min-w-0 leading-tight">
+            <div className="truncate text-sm font-semibold">{profile?.name ?? 'Controle Financeiro'}</div>
+            <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+              {profile?.name ? 'Controle Financeiro · offline' : 'Pessoal · offline'}
+            </div>
           </div>
         )}
       </div>

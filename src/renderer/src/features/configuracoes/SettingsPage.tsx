@@ -9,6 +9,7 @@ import { call } from '@renderer/lib/api'
 import { Card, CardHeader } from '@renderer/components/ui/Card'
 import { SegmentedControl, SettingRow, Switch, selectClass } from '@renderer/components/ui/Controls'
 import { SpreadsheetSection } from './SpreadsheetSection'
+import { ProfileSection } from './ProfileSection'
 
 const THEME_OPTIONS = [
   { value: 'claro', label: 'Claro', icon: <Sun className="h-4 w-4" /> },
@@ -42,6 +43,8 @@ export function SettingsPage(): ReactNode {
           {error}
         </div>
       )}
+
+      <ProfileSection />
 
       <Card>
         <CardHeader title="Aparência" description="Escolha como o aplicativo deve ser exibido." />
