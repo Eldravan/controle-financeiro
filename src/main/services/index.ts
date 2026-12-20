@@ -53,12 +53,15 @@ export function createServices(
   const benefits = new BenefitService(db, today)
   const patrimony = new PatrimonyService(db, today, { accounts, investments, debts, cards })
   const planning = new PlanningService(db, today, settings)
+  const categories = new CategoryService(db)
+  const transactions = new TransactionService(db)
+  const transfers = new TransferService(db)
   return {
     settings,
     accounts,
-    categories: new CategoryService(db),
-    transactions: new TransactionService(db),
-    transfers: new TransferService(db),
+    categories,
+    transactions,
+    transfers,
     benefits,
     cards,
     debts,
@@ -66,7 +69,16 @@ export function createServices(
     patrimony,
     planning,
     reports: new ReportService(db, today, { settings, accounts, benefits, cards, debts, investments, patrimony, planning }),
-    spreadsheet: new SpreadsheetService(db, today, { accounts, patrimony }),
+    spreadsheet: new SpreadsheetService(db, today, {
+      accounts,
+      patrimony,
+      categories,
+      cards,
+      transactions,
+      transfers,
+      debts,
+      investments
+    }),
     movements: {
       list: (f) => movements.list(movementFilterSchema.parse(f)),
       summary: (f) => movements.summary(movementFilterSchema.parse(f))

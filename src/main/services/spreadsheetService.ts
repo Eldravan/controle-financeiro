@@ -1,6 +1,5 @@
 /**
- * Planilha Excel: modelo vazio para preencher e exportação dos dados do app.
- * (A importação vem na Fase 2 e usa o mesmo layout.)
+ * Planilha Excel: modelo vazio para preencher, exportação e importação.
  *
  * Tudo é gerado em memória e devolvido como Buffer. Este serviço nunca grava
  * nem lê arquivos: isso é feito no processo principal, só no arquivo que o
@@ -9,7 +8,18 @@
 import { ACCOUNT_TYPE_LABELS, PAYMENT_METHOD_LABELS, type AccountType, type PaymentMethod } from '@shared/domain'
 import { formatDateBR } from '@shared/date'
 import { INVESTMENT_TYPE_LABELS, type InvestmentType } from '@shared/schemas/investments'
-import type { Db } from '../db/connection'
+import { randomUUID } from 'node:crypto'
+import { DomainError } from '@shared/errors'
+import {
+  spreadsheetImportSchema,
+  type SpreadsheetAnalysis,
+  type SpreadsheetImportInput,
+  type SpreadsheetImportResult
+} from '@shared/schemas/spreadsheet'
+import { transaction, type Db } from '../db/connection'
+import { Importer, type ImporterServices, type RunOutcome } from '../spreadsheet/importer'
+import { readWorkbook, type ParsedWorkbook } from '../spreadsheet/reader'
+import { SHEETS } from '../spreadsheet/layout'
 import {
   CATEGORY_KIND_LABELS,
   DEBT_STATUS_LABELS,
@@ -56,10 +66,24 @@ class NameBook {
   }
 }
 
-export interface SpreadsheetDeps {
+export interface SpreadsheetDeps extends ImporterServices {
   accounts: AccountService
   patrimony: PatrimonyService
 }
+
+/** Validade da análise: depois disso, é preciso analisar de novo. */
+const ANALYSIS_TTL_MS = 30 * 60 * 1000
+
+interface PendingImport {
+  token: string
+  parsed: ParsedWorkbook
+  outcome: RunOutcome
+  /** Total de alterações no banco logo após a análise: se mudar, a análise ficou velha. */
+  fingerprint: number
+  expiresAt: number
+}
+
+class Rollback extends Error {}
 
 export class SpreadsheetService {
   constructor(
@@ -67,6 +91,96 @@ export class SpreadsheetService {
     private readonly today: () => string,
     private readonly deps: SpreadsheetDeps
   ) {}
+
+  /** Só a última análise vale; ela fica apenas na memória do processo principal. */
+  private pending: PendingImport | null = null
+
+  /**
+   * Etapa 1 da importação: lê a planilha e simula a importação inteira dentro de
+   * uma transação que é desfeita no fim. Nada é gravado. Devolve o resumo, os
+   * problemas, os possíveis duplicados e um token de uso único.
+   */
+  async analyze(buffer: Uint8Array, fileName: string): Promise<SpreadsheetAnalysis> {
+    this.pending = null
+    const parsed = await readWorkbook(buffer)
+    const outcome = this.simulate(parsed, new Set())
+    const token = randomUUID()
+    this.pending = { token, parsed, outcome, fingerprint: this.fingerprint(), expiresAt: Date.now() + ANALYSIS_TTL_MS }
+
+    const errors = outcome.problems.length > 0
+    const blocking = outcome.problems.some((p) => p.blocking)
+    return {
+      token,
+      fileName,
+      sheets: SHEETS.map((d) => ({ sheet: d.name, ...outcome.counts[d.key] })).filter(
+        (x) => x.created + x.reused + x.duplicates + x.errors > 0
+      ),
+      problems: outcome.problems,
+      duplicates: outcome.duplicates,
+      totalCreated: outcome.totalCreated,
+      canImport: !errors && (outcome.totalCreated > 0 || outcome.duplicates.length > 0),
+      canImportValidOnly: errors && !blocking && outcome.totalCreated > 0
+    }
+  }
+
+  /**
+   * Etapa 2: grava, numa única transação, exatamente o que a análise mostrou.
+   * Só aceita o token da última análise; se o banco mudou desde então, ou se o
+   * resultado não bater, nada é gravado.
+   */
+  import(input: SpreadsheetImportInput): SpreadsheetImportResult {
+    const data = spreadsheetImportSchema.parse(input)
+    const pending = this.pending
+    if (!pending || pending.token !== data.token) throw new DomainError('Esta análise não vale mais. Escolha a planilha de novo.')
+    this.pending = null
+    if (Date.now() > pending.expiresAt) throw new DomainError('A análise expirou. Escolha a planilha de novo.')
+    if (this.fingerprint() !== pending.fingerprint) {
+      throw new DomainError('Os dados do app mudaram depois da análise. Escolha a planilha de novo para analisar outra vez.')
+    }
+    const before = pending.outcome
+    if (before.problems.some((p) => p.blocking)) throw new DomainError('A planilha tem erros que impedem a importação.')
+    if (before.problems.length > 0 && !data.onlyValid) throw new DomainError('Corrija os erros da planilha antes de importar.')
+    const known = new Set(before.duplicates.map((d) => d.id))
+    const include = new Set(data.includeDuplicates.filter((id) => known.has(id)))
+
+    const outcome = transaction(this.db, () => {
+      const result = new Importer(this.db, this.deps, pending.parsed, include).run()
+      const fresh = [...result.failedRows].filter((id) => !before.failedRows.has(id))
+      if (result.problems.some((p) => p.blocking) || fresh.length > 0) {
+        const first = result.problems.find((p) => p.blocking || (p.row != null && fresh.length > 0)) ?? result.problems[0]
+        throw new DomainError(
+          `A importação foi cancelada e nada foi gravado: incluir os duplicados marcados gerou um erro novo${first ? ` (${first.sheet}, linha ${first.row ?? '-'}: ${first.message})` : ''}. Analise de novo.`
+        )
+      }
+      return result
+    })
+    return {
+      totalCreated: outcome.totalCreated,
+      sheets: SHEETS.map((d) => ({ sheet: d.name, created: outcome.counts[d.key].created })).filter((x) => x.created > 0)
+    }
+  }
+
+  /** Descarta a análise pendente (ex.: o usuário cancelou a prévia). */
+  cancelImport(): void {
+    this.pending = null
+  }
+
+  private simulate(parsed: ParsedWorkbook, include: Set<string>): RunOutcome {
+    let outcome: RunOutcome | undefined
+    try {
+      transaction(this.db, () => {
+        outcome = new Importer(this.db, this.deps, parsed, include).run()
+        throw new Rollback()
+      })
+    } catch (err) {
+      if (!(err instanceof Rollback)) throw err
+    }
+    return outcome!
+  }
+
+  private fingerprint(): number {
+    return (this.db.prepare('SELECT total_changes() AS c').get() as { c: number }).c
+  }
 
   /** Modelo vazio, com as categorias padrão já preenchidas. */
   async template(): Promise<Buffer> {
@@ -313,7 +427,10 @@ export class SpreadsheetService {
       installment_number: number | null
       date: string
       notes: string | null
-    }>(`SELECT * FROM debt_payments ORDER BY id`).map((p) => [
+    }>(
+      `SELECT p.* FROM debt_payments p JOIN debts d ON d.id = p.debt_id
+        ORDER BY p.debt_id, (p.id <= d.balance_mark_payment_id) DESC, p.date, p.id`
+    ).map((p) => [
       date(p.date),
       debtNames.get(p.debt_id),
       money(p.amount_cents),
@@ -342,7 +459,7 @@ export class SpreadsheetService {
       amount_cents: number
       date: string
       notes: string | null
-    }>(`SELECT * FROM investment_transactions ORDER BY id`)
+    }>(`SELECT * FROM investment_transactions ORDER BY date, id`)
     rows.movInvestimentos = invTx.map((t) => [
       date(t.date),
       investmentNames.get(t.investment_id),
