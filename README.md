@@ -1,15 +1,30 @@
 # Controle Financeiro
 
-Gerenciador financeiro pessoal para desktop, 100% offline. Os dados ficam somente neste computador, em um banco SQLite local. Sem conta, nuvem, telemetria, backup, exportação ou sincronização.
+Gerenciador financeiro pessoal para desktop, 100% offline. Os dados ficam somente neste computador, em um banco SQLite local. Sem conta, nuvem, telemetria ou sincronização. A única saída de dados é a planilha Excel que você mesmo exporta.
 
 - **Manual de uso:** [docs/MANUAL.md](docs/MANUAL.md)
 - **Guia técnico:** [docs/TECNICO.md](docs/TECNICO.md)
 
 ## Instalação
 
-- **Windows (instalador):** `dist\Controle-Financeiro-Setup-1.0.0.exe` (instala só para o seu usuário, sem pedir administrador). Desinstalar não apaga os dados.
-- **Windows (portátil):** `dist\Controle-Financeiro-Portatil-1.0.0.exe` abre direto, sem instalar.
-- **Linux (Mint, Ubuntu etc.):** `dist/Controle-Financeiro-1.0.0-x86_64.AppImage`. No Linux, marque como executável (botão direito → Propriedades → Permissões → "Permitir executar como programa", ou `chmod +x`) e dê dois cliques. Os dados ficam em `~/.config/Controle Financeiro/financas.db`.
+- **Windows (instalador):** `dist\Controle-Financeiro-Setup-1.1.0.exe` (instala só para o seu usuário, sem pedir administrador). Desinstalar não apaga os dados.
+- **Windows (portátil):** `dist\Controle-Financeiro-Portatil-1.1.0.exe` abre direto, sem instalar.
+- **Linux (Mint, Ubuntu etc.):** `dist/Controle-Financeiro-1.1.0-x86_64.AppImage`. No Linux, marque como executável (botão direito → Propriedades → Permissões → "Permitir executar como programa", ou `chmod +x`) e dê dois cliques. Os dados ficam em `~/.config/Controle Financeiro/financas.db`.
+
+Quem já usa a 1.0 pode instalar a 1.1 por cima (ou abrir o portátil/AppImage novo): o mesmo `financas.db` é usado e atualizado automaticamente, sem perder nada.
+
+## Novidades
+
+### 1.1.0
+
+- **Planilha Excel:** baixar um modelo com instruções e listas prontas, importar com prévia (erros por linha, duplicados, "só as linhas válidas", tudo ou nada) e exportar todos os dados. Arquivos só locais, escolhidos por você.
+- **Perfil:** nome e foto opcionais no topo do menu lateral.
+- **Cartão:** "parcelas já pagas antes de usar o app" em compras parceladas em andamento (ex.: 10x com 4 pagas → lança só da 5/10 à 10/10).
+- Correção: digitar a data de uma compra no cartão não derruba mais a tela.
+
+### 1.0.0
+
+- Primeira versão: contas, VA/VR, lançamentos, cartões, dívidas, investimentos, planejamento, Dashboard e relatórios.
 
 ## Requisitos para desenvolvimento
 
