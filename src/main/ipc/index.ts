@@ -1,6 +1,8 @@
 
 import { settingsUpdateSchema, type Settings } from '@shared/schemas/settings'
 import { idInputSchema } from '@shared/schemas/common'
+import { DomainError } from '@shared/errors'
+import type { SpreadsheetSaveResult } from '@shared/schemas/spreadsheet'
 import {
   accountAdjustSchema,
   accountArchiveSchema,
@@ -43,13 +45,32 @@ import {
   investmentUpdateSchema,
   valuationSchema
 } from '@shared/schemas/investments'
+import { spreadsheetImportSchema } from '@shared/schemas/spreadsheet'
+import { profileNameSchema } from '@shared/schemas/profile'
 import { budgetInputSchema, budgetMonthSchema, reportRangeSchema } from '@shared/schemas/planning'
 import { z } from 'zod'
 import type { Services } from '../services'
-import { handle, noInput } from './register'
+import type { PhotoProcessor } from '../services/profileService'
+import { handle, handleAsync, noInput } from './register'
+
+/**
+ * Diálogos de arquivo do sistema (implementados em main/index.ts com o dialog do Electron).
+ * O caminho escolhido fica só no processo principal; a interface recebe no máximo o nome.
+ */
+export interface FileDialogs {
+  /** Pergunta onde salvar e grava; devolve o nome do arquivo ou null se cancelou. */
+  save(defaultName: string, content: () => Promise<Uint8Array>): Promise<string | null>
+  /** Pergunta qual .xlsx abrir e lê; null se cancelou. */
+  open(): Promise<{ fileName: string; content: Uint8Array } | null>
+  /** Pergunta qual imagem usar como foto de perfil e lê; null se cancelou. */
+  openImage(): Promise<Uint8Array | null>
+}
 
 export interface IpcHooks {
   onSettingsChanged?: (settings: Settings) => void
+  files?: FileDialogs
+  /** Reduz a foto de perfil (nativeImage no app; falso nos testes). */
+  processPhoto?: PhotoProcessor
 }
 
 /**
@@ -152,4 +173,55 @@ export function registerIpcHandlers(services: Services, hooks: IpcHooks = {}): v
   handle('budget:copyPrevious', budgetMonthSchema, ({ month }) => s.planning.copyPrevious(month))
   handle('dashboard:get', budgetMonthSchema, ({ month }) => s.reports.dashboard(month))
   handle('reports:get', reportRangeSchema, (input) => s.reports.report(input))
+
+  // Planilha Excel (só arquivos locais escolhidos pelo usuário)
+  const files = hooks.files
+  const requireFiles = (): FileDialogs => {
+    if (!files) throw new DomainError('Diálogo de arquivos indisponível.')
+    return files
+  }
+  // Um diálogo por vez (planilha ou foto): evita duas janelas de arquivo abertas.
+  let busy = false
+  const exclusive = async <T>(fn: () => Promise<T>): Promise<T> => {
+    if (busy) throw new DomainError('Já existe uma janela de arquivo aberta. Termine ou cancele ela primeiro.')
+    busy = true
+    try {
+      return await fn()
+    } finally {
+      busy = false
+    }
+  }
+  const saved = (fileName: string | null): SpreadsheetSaveResult => (fileName ? { saved: true, fileName } : { saved: false })
+
+  handleAsync('spreadsheet:template', noInput, () =>
+    exclusive(async () => saved(await requireFiles().save('Modelo-Controle-Financeiro.xlsx', () => s.spreadsheet.template())))
+  )
+  handleAsync('spreadsheet:export', noInput, () =>
+    exclusive(async () =>
+      saved(await requireFiles().save(`Controle-Financeiro-${s.today()}.xlsx`, () => s.spreadsheet.export()))
+    )
+  )
+  handleAsync('spreadsheet:analyze', noInput, () =>
+    exclusive(async () => {
+      const file = await requireFiles().open()
+      if (!file) return null
+      return s.spreadsheet.analyze(file.content, file.fileName)
+    })
+  )
+  handle('spreadsheet:import', spreadsheetImportSchema, (input) => s.spreadsheet.import(input))
+  handle('spreadsheet:cancel', noInput, () => s.spreadsheet.cancelImport())
+
+  // Perfil (opcional): nome e foto, guardados no banco
+  handle('profile:get', noInput, () => s.profile.get())
+  handle('profile:setName', profileNameSchema, (input) => s.profile.setName(input))
+  handleAsync('profile:choosePhoto', noInput, () =>
+    exclusive(async () => {
+      const process = hooks.processPhoto
+      if (!process) throw new DomainError('Processamento de imagem indisponível.')
+      const bytes = await requireFiles().openImage()
+      if (!bytes) return null
+      return s.profile.setPhoto(bytes, process)
+    })
+  )
+  handle('profile:removePhoto', noInput, () => s.profile.removePhoto())
 }

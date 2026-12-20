@@ -468,3 +468,35 @@ h2 {
 .bye-t h2 { color: #fff; margin: 0 0 6px; font-size: 22px; }
 .bye-t p { color: #dbeafe; font-size: 13.5px; margin: 0; }
 .bye .mascot { filter: drop-shadow(0 12px 14px rgba(0,0,0,.3)); }
+
+/* ---------- planilha Excel (capítulo 14) ---------- */
+.xl { border: 1px solid #cbd5e1; border-radius: 12px; overflow: hidden; margin: 10px 0 12px; box-shadow: 0 6px 18px rgba(15,23,42,.08); background: #fff; }
+.xl-bar { background: #1d6f42; color: #fff; font-size: 11px; font-weight: 600; padding: 6px 10px; display: flex; align-items: center; gap: 7px; }
+.xl-logo { display: inline-flex; }
+.xl-banner { background: #e8f3ec; color: #14532d; font-size: 10px; font-weight: 700; padding: 5px 10px; border-bottom: 1px solid #cbd5e1; }
+.xl-grid { width: 100%; border-collapse: collapse; font-size: 10.5px; table-layout: fixed; }
+.xl-grid td { border: 1px solid #e2e8f0; padding: 4px 6px; height: 22px; white-space: nowrap; overflow: visible; position: relative; }
+.xl-grid tr td:first-child { width: 24px; background: #f1f5f9; color: #94a3b8; text-align: center; font-size: 9.5px; }
+.xl-cols td { background: #f1f5f9; color: #94a3b8; text-align: center; font-size: 9.5px; height: 16px; padding: 1px; }
+.xl-head td:not(:first-child) { background: #7c3aed; color: #fff; font-weight: 700; }
+.xl-head td:nth-child(2), .xl-head td:nth-child(3) { background: #7c3aed; }
+.xl-ex td:not(:first-child) { color: #94a3b8; font-style: italic; background: #f8fafc; }
+.xl-sel { outline: 2px solid #1d6f42; outline-offset: -2px; z-index: 2; }
+.xl-dd { position: absolute; right: 3px; top: 4px; width: 15px; height: 14px; border: 1px solid #94a3b8; border-radius: 3px; background: #fff; display: inline-flex; align-items: center; justify-content: center; }
+.xl-list { position: absolute; left: -2px; top: 22px; width: 132px; background: #fff; border: 1px solid #94a3b8; box-shadow: 0 6px 14px rgba(15,23,42,.18); z-index: 3; }
+.xl-list i { display: block; font-style: normal; padding: 3px 7px; font-size: 10px; color: #0f172a; }
+.xl-list i.on { background: #1d6f42; color: #fff; }
+.xl-tabs { display: flex; gap: 2px; background: #f1f5f9; border-top: 1px solid #cbd5e1; padding: 0 6px; font-size: 9.5px; color: #475569; }
+.xl-tabs span { padding: 4px 8px; border-right: 1px solid #e2e8f0; }
+.xl-tabs span.on { background: #fff; color: #1d6f42; font-weight: 700; border-bottom: 2px solid #1d6f42; }
+.pv-file { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 11px; color: #334155; margin-bottom: 6px; }
+.pv-warn { display: flex; gap: 7px; align-items: flex-start; background: #fffbeb; color: #92400e; border-radius: 8px; padding: 7px 10px; font-size: 10.5px; margin-bottom: 8px; }
+table.pv { width: 100%; border-collapse: collapse; font-size: 10px; margin-bottom: 8px; border: 1px solid #e2e8f0; border-radius: 8px; }
+table.pv th { background: #f8fafc; color: #64748b; font-weight: 600; text-align: left; padding: 4px 7px; }
+table.pv td { border-top: 1px solid #f1f5f9; padding: 4px 7px; color: #334155; }
+table.pv td.g { color: #00a383; font-weight: 700; }
+table.pv td.a { color: #d97706; font-weight: 700; }
+table.pv td.r { color: #e5484d; font-weight: 700; }
+.pv-check { display: flex; align-items: center; gap: 7px; font-size: 10.5px; background: #f8fafc; border-radius: 8px; padding: 6px 9px; }
+.pv-check .box { width: 15px; height: 15px; border-radius: 4px; background: #2563eb; display: inline-flex; align-items: center; justify-content: center; }
+.btn.ghost { background: transparent; color: #475569; box-shadow: none; }

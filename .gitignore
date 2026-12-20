@@ -6,10 +6,22 @@ dist/
 # Arquivos gerados durante o build do manual
 docs/manual/
 
-# Bancos de dados locais (nunca versionar dados pessoais)
+# DADOS FINANCEIROS PESSOAIS: nunca vão para o Git.
+# Banco do app (e cópias), planilhas exportadas e qualquer arquivo de dados.
 *.db
-*.db-wal
-*.db-shm
+*.db-*
+*.db.*
+*.sqlite
+*.sqlite3
+*.xlsx
+*.xls
+*.xlsm
+*.ods
+*.csv
+financas*
+
+# Prompts e anotações de planejamento: ficam só neste computador.
+docs/proximas-versoes/
 
 # Sistema e editores
 .DS_Store

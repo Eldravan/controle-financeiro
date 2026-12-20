@@ -188,15 +188,36 @@ export class DebtService {
   }
 
   pay(input: DebtPaymentInput): number {
+    return this.insertPayment(input, { includedInBalance: false, installmentNumber: undefined })
+  }
+
+  /**
+   * Pagamento vindo da planilha. Pode trazer o número da parcela e pode ser um
+   * pagamento que já estava descontado no saldo devedor informado (includedInBalance):
+   * nesse caso ele não abate de novo. Pagamentos "já incluídos" de uma dívida
+   * precisam ser registrados antes dos demais.
+   */
+  importPayment(
+    input: DebtPaymentInput,
+    opts: { includedInBalance: boolean; installmentNumber: number | null | undefined }
+  ): number {
+    return this.insertPayment(input, opts)
+  }
+
+  private insertPayment(
+    input: DebtPaymentInput,
+    opts: { includedInBalance: boolean; installmentNumber: number | null | undefined }
+  ): number {
     const data = debtPaymentSchema.parse(input)
     const debt = this.get(data.debtId)
-    if (debt.status === 'quitada') throw new DomainError(`A dívida "${debt.name}" já está quitada.`)
+    const included = opts.includedInBalance
+    if (!included && debt.status === 'quitada') throw new DomainError(`A dívida "${debt.name}" já está quitada.`)
 
-    const principal = data.principalCents ?? Math.min(data.amountCents, debt.currentBalanceCents)
+    const principal = data.principalCents ?? (included ? data.amountCents : Math.min(data.amountCents, debt.currentBalanceCents))
     if (principal > data.amountCents) {
       throw new DomainError('A parte que abate o saldo não pode ser maior que o valor pago.')
     }
-    if (principal > debt.currentBalanceCents) {
+    if (!included && principal > debt.currentBalanceCents) {
       throw new DomainError(`O abatimento é maior que o saldo devedor atual (${formatBRL(debt.currentBalanceCents)}).`)
     }
 
@@ -208,7 +229,9 @@ export class DebtService {
     }
 
     let installmentNumber: number | null = null
-    if (debt.installmentCount != null && debt.paidInstallments < debt.installmentCount) {
+    if (opts.installmentNumber !== undefined) {
+      installmentNumber = opts.installmentNumber
+    } else if (debt.installmentCount != null && debt.paidInstallments < debt.installmentCount) {
       installmentNumber = debt.paidInstallments + 1
     }
 
@@ -221,6 +244,13 @@ export class DebtService {
           )
           .run(debt.id, data.accountId, data.amountCents, principal, installmentNumber, data.date, data.notes).lastInsertRowid
       )
+      if (included) {
+        const r = this.requireDebt(debt.id)
+        if (this.paymentRows(debt.id).some((p) => p.id > r.balance_mark_payment_id && p.id !== id)) {
+          throw new DomainError('Pagamentos já incluídos no saldo devedor precisam vir antes dos outros pagamentos desta dívida.')
+        }
+        this.db.prepare('UPDATE debts SET balance_mark_payment_id = ? WHERE id = ?').run(id, debt.id)
+      }
       assertBalanceRules(this.accounts, [data.accountId])
       return id
     })

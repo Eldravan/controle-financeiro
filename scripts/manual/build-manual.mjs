@@ -464,6 +464,7 @@ pages.push(
     ${callout('ok', 'Despesa no mês certo:', 'cada parcela conta como despesa no mês em que a fatura <b>vence</b>, e não no dia da compra.')}
     ${callout('info', 'Limite disponível', 'desconta tudo o que ainda não foi pago, inclusive as parcelas futuras.')}
   </div>
+  ${callout('info', 'Parcelamento que já estava andando?', 'Ao cadastrar, preencha <b>“Parcelas já pagas antes de usar o app”</b>. TV em 10x com 4 já pagas → o app lança só da <b>5/10 à 10/10</b>. As já pagas não contam como despesa nem ocupam limite.')}
   ${card(
     'receipt',
     C.green,
@@ -619,6 +620,8 @@ pages.push(
     ${card('eye-off', C.blue, 'Ocultar valores', '<p>Troca os valores por ••••• e a escolha fica salva.</p>')}
     ${card('sliders-horizontal', C.violet, 'Menu lateral recolhido', '<p>Mostra só os ícones no menu, sobrando mais espaço.</p>')}
     ${card('shield-check', C.green, 'Privacidade e dados', '<p>Mostra onde fica o arquivo de dados e a versão do app.</p>')}
+    ${card('circle-user-round', C.pink, 'Perfil', '<p>Seu nome e uma foto (PNG, JPG ou WebP, até 5 MB) no topo do menu. Sem foto, aparecem as iniciais. Tudo opcional.</p>')}
+    ${card('file-spreadsheet', C.green, 'Planilha Excel', '<p>Baixar o modelo, importar e exportar. Tem um capítulo só para ela, logo a seguir.</p>')}
   </div>
   <h2>${icon('calendar-days', { size: 24, color: C.navy })} Primeiro dia do mês financeiro</h2>
   <div class="row">
@@ -655,13 +658,93 @@ pages.push(
 `)
 )
 
-// 14. Como o app conta
+
+// 14. Planilha Excel
+const XL = '#1d6f42'
+const xlTabs = ['Comece aqui', 'Contas', 'Cartões', 'Categorias', 'Lançamentos', 'Compras no cartão', 'Dívidas', '…']
+pages.push(
+  page(`
+  ${chapter(14, 'Planilha Excel', 'Preencha no Excel, confira a prévia e traga tudo para o app.', 'file-spreadsheet', XL)}
+  <p>Tem muita coisa para cadastrar? Em <b>Configurações → Planilha Excel</b> você baixa um <b>modelo</b>, preenche no Excel (ou LibreOffice) com calma e importa tudo de uma vez. Os arquivos ficam <b>só no seu computador</b>, no lugar que você escolher.</p>
+  <div class="xl">
+    <div class="xl-bar"><span class="xl-logo">${icon('file-spreadsheet', { size: 15, color: '#fff' })}</span> Modelo-Controle-Financeiro.xlsx</div>
+    <div class="xl-banner">LANÇAMENTOS — uma linha por receita ou despesa paga com conta ou dinheiro.</div>
+    <table class="xl-grid">
+      <tr class="xl-cols"><td></td><td>A</td><td>B</td><td>C</td><td>D</td><td>E</td><td>F</td></tr>
+      <tr class="xl-head"><td>2</td><td>Data *</td><td>Tipo *</td><td>Descrição *</td><td>Valor *</td><td>Categoria</td><td>Conta</td></tr>
+      <tr class="xl-ex"><td>3</td><td>05/12/2026</td><td>Despesa</td><td>Mercado do mês</td><td>R$ 450,00</td><td>Mercado</td><td>Nubank</td></tr>
+      <tr><td>4</td><td>06/12/2026</td><td class="xl-sel">Receita <span class="xl-dd">${icon('chevron-down', { size: 12, color: '#334155', stroke: 2.5 })}</span>
+        <div class="xl-list"><i>Despesa</i><i class="on">Receita</i><i>Crédito de VA/VR</i><i>Ajuste de saldo</i></div></td><td>Salário</td><td>R$ 3.000,00</td><td>Salário</td><td>Nubank</td></tr>
+      <tr><td>5</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>6</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>7</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>8</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    </table>
+    <div class="xl-tabs">${xlTabs.map((t, i) => `<span class="${i === 4 ? 'on' : ''}">${t}</span>`).join('')}</div>
+  </div>
+  <div class="grid2">
+    ${callout('info', 'Uma aba para cada coisa:', 'contas, cartões, categorias, lançamentos, compras no cartão, transferências, dívidas, investimentos… A aba <b>Comece aqui</b> explica tudo.')}
+    ${callout('ok', 'Listas suspensas:', 'onde aparece a setinha, é só escolher (tipo, categoria, conta, cartão). Nada de digitar errado!')}
+  </div>
+  ${steps(
+    [
+      'Clique em ' + btn('Baixar modelo', 'download', XL) + ' e escolha onde salvar.',
+      'Comece pelas abas <b>Contas</b> e <b>Cartões</b>: as outras abas usam os nomes delas.',
+      'Colunas com <b>*</b> são obrigatórias. Passe o mouse no cabeçalho para ler a explicação.',
+      'A linha <i>cinza em itálico</i> é só um exemplo: pode apagar ou escrever por cima.'
+    ],
+    XL
+  )}
+  ${tip('Valores podem ser <b>1.234,56</b> ou <b>R$ 1.234,56</b>, e datas como <b>05/12/2026</b>. Pode preencher as linhas na ordem que quiser.', { mood: 'happy', arm: 'point', color: XL })}
+`)
+)
+
+pages.push(
+  page(`
+  <h2>${icon('upload', { size: 24, color: XL })} Importar: primeiro a prévia, depois a gravação</h2>
+  <p>Clique em ${btn('Importar planilha', 'upload', C.blue)} e escolha o arquivo. O app <b>analisa sem gravar nada</b> e mostra o que vai acontecer:</p>
+  ${mock(
+    'Prévia da importação',
+    `<div class="pv-file">${icon('file-spreadsheet', { size: 15, color: '#64748b' })} meus-dados.xlsx</div>
+     <div class="pv-warn">${icon('triangle-alert', { size: 15, color: '#b45309' })} 2 problemas encontrados. Corrija na planilha e escolha de novo, ou importe só as linhas válidas.</div>
+     <table class="pv">
+       <tr><th>Aba</th><th>Novos</th><th>Já existiam</th><th>Duplicados</th><th>Com erro</th></tr>
+       <tr><td>Contas</td><td class="g">3</td><td>–</td><td>–</td><td>–</td></tr>
+       <tr><td>Lançamentos</td><td class="g">58</td><td>–</td><td class="a">1</td><td class="r">2</td></tr>
+     </table>
+     <table class="pv">
+       <tr><th>Aba</th><th>Linha</th><th>Coluna</th><th>O que corrigir</th></tr>
+       <tr><td>Lançamentos</td><td>7</td><td>Data</td><td>“31/13/2026” não é uma data válida. Use DD/MM/AAAA.</td></tr>
+       <tr><td>Lançamentos</td><td>12</td><td>Conta</td><td>A conta “Inter” não existe na aba Contas nem no app.</td></tr>
+     </table>
+     <div class="pv-check"><span class="box">${icon('check', { size: 11, color: '#fff', stroke: 3 })}</span> Importar só as linhas válidas</div>
+     <div class="mock-actions"><span class="btn ghost">Cancelar</span>${btn('Importar 58 registros', 'upload', C.blue)}</div>`
+  )}
+  <div style="height:12px"></div>
+  <div class="grid3 tight">
+    ${card('list-checks', C.blue, 'Problemas', '<p>Cada um diz a <b>aba, a linha e a coluna</b>. Corrija no Excel, salve e importe de novo.</p>')}
+    ${card('copy', C.amber, 'Duplicados', '<p>Lançamento igual a um que já está no app fica de fora, a menos que você marque.</p>')}
+    ${card('shield-check', C.green, 'Tudo ou nada', '<p>Se algo der errado na gravação, <b>nada</b> é gravado. Importar duas vezes não duplica.</p>')}
+  </div>
+  <h2>${icon('file-down', { size: 24, color: XL })} Exportar</h2>
+  <div class="row">
+    <div class="col">
+      <p>${btn('Exportar', 'file-spreadsheet', XL)} cria uma planilha com <b>todos os seus dados</b>, no mesmo formato do modelo, mais a aba <b>Resumo</b> com saldos e patrimônio do dia.</p>
+      <p class="small">Serve para olhar no Excel, guardar uma cópia ou levar os dados para outro computador (é só importar lá).</p>
+    </div>
+  </div>
+  ${callout('warn', 'A planilha exportada não é criptografada.', 'Quem abrir o arquivo vê seus dados. Guarde em lugar seguro e apague quando não precisar mais.')}
+  ${callout('stop', 'Por segurança, o app recusa:', 'arquivos acima de 10 MB ou de 50 mil linhas, com macro, com senha ou no formato antigo .xls. Fórmulas não são executadas: vale o valor que o Excel já calculou.')}
+`)
+)
+
+// 15. Como o app conta
 const Y = (t = 'Sim') => `<span class="yes">${icon('check', { size: 14, color: C.green, stroke: 3 })} ${t}</span>`
 const N = (t = 'Não') => `<span class="no">${icon('x', { size: 14, color: C.red, stroke: 3 })} ${t}</span>`
 const D = '<span class="dash-c">—</span>'
 pages.push(
   page(`
-  ${chapter(14, 'Como o app conta o dinheiro', 'A regra de ouro: nada é contado duas vezes.', 'scale', C.green)}
+  ${chapter(15, 'Como o app conta o dinheiro', 'A regra de ouro: nada é contado duas vezes.', 'scale', C.green)}
   <table class="rules">
     <thead><tr><th>Operação</th><th>É receita?</th><th>É despesa?</th><th>Mexe no saldo da conta?</th></tr></thead>
     <tbody>
@@ -687,14 +770,14 @@ pages.push(
 `)
 )
 
-// 15. Seus dados + trocar de computador
+// 16. Seus dados + trocar de computador
 pages.push(
   page(`
-  ${chapter(15, 'Seus dados, sua privacidade', 'Tudo fica no seu computador. Ponto.', 'shield-check', C.blue)}
+  ${chapter(16, 'Seus dados, sua privacidade', 'Tudo fica no seu computador. Ponto.', 'shield-check', C.blue)}
   <div class="grid3 tight">
     ${card('wifi-off', C.blue, 'Sem internet', '<p>O app bloqueia qualquer acesso à rede. Não há conta, login nem nuvem.</p>')}
     ${card('hard-drive', C.violet, 'Um único arquivo', '<p>Tudo fica em <b>financas.db</b>, no seu computador.</p>')}
-    ${card('eye-off', C.green, 'Nada é enviado', '<p>Sem propaganda, sem rastreamento, sem estatísticas de uso.</p>')}
+    ${card('eye-off', C.green, 'Nada é enviado', '<p>Sem rastreamento nem estatísticas. Só sai o que <b>você</b> exportar para Excel.</p>')}
   </div>
   <h2>${icon('folder-open', { size: 24, color: C.blue })} Onde fica o arquivo</h2>
   <table class="paths">
@@ -725,21 +808,22 @@ pages.push(
     ${callout('stop', 'Substituir apaga o que havia no destino.', 'O app não junta dados de dois computadores: escolha um como principal.')}
     ${callout('warn', 'Guarde a cópia com cuidado:', 'o arquivo não é criptografado. Use a mesma versão do app (ou uma mais nova) no destino.')}
   </div>
+  <p class="small">${icon('file-spreadsheet', { size: 14, color: '#1d6f42' })} Outro caminho: <b>Exportar</b> no computador antigo e <b>Importar planilha</b> no novo (capítulo 14). Leva lançamentos e cadastros; o perfil e a foto não vão na planilha.</p>
 `)
 )
 
-// 16. Perguntas frequentes + contracapa
+// 17. Perguntas frequentes + contracapa
 const faq = [
   ['O app precisa de internet?', 'Não. Ele funciona inteiro sem internet e bloqueia qualquer acesso à rede.'],
   ['Desinstalar apaga meus dados?', 'Não. O arquivo de dados continua na pasta. Reinstalou? Os dados voltam a aparecer.'],
   ['Posso abrir o app duas vezes?', 'Não: se ele já estiver aberto, a janela que já existe vem para a frente.'],
   ['O saldo do app não bate com o do banco.', 'Confira se há lançamentos pendentes ou faltando. Se a diferença continuar, use <b>Ajustar saldo</b> na conta.'],
-  ['O app faz backup?', 'Não, de propósito: nada sai do seu computador. Se quiser uma cópia de segurança, copie o <b>financas.db</b> com o app fechado.'],
+  ['O app faz backup?', 'Não sozinho, de propósito: nada sai sem você pedir. Para ter uma cópia, guarde o <b>financas.db</b> (com o app fechado) ou use <b>Exportar</b> na Planilha Excel.'],
   ['Errei um lançamento. E agora?', 'Edite ou exclua no histórico de <b>Receitas e Despesas</b>. Os saldos e relatórios se corrigem na hora.']
 ]
 pages.push(
   page(`
-  ${chapter(16, 'Perguntas frequentes', 'As dúvidas que mais aparecem, respondidas.', 'circle-help', C.violet)}
+  ${chapter(17, 'Perguntas frequentes', 'As dúvidas que mais aparecem, respondidas.', 'circle-help', C.violet)}
   <div class="faq">
     ${faq
       .map(

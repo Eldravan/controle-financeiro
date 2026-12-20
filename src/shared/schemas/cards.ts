@@ -70,11 +70,25 @@ export const purchaseInputSchema = z
       .int()
       .min(1, { message: 'Mínimo de 1 parcela.' })
       .max(72, { message: 'Máximo de 72 parcelas.' }),
-    /** Mês da fatura da 1ª parcela. Se omitido, é calculado pela data da compra. */
+    /**
+     * Mês da fatura da 1ª parcela lançada. Se omitido, é calculado pela data da compra
+     * (ou, com parcelas já pagas, é a próxima fatura em aberto a partir de hoje).
+     */
     firstInvoiceMonth: monthKeySchema.nullish().transform((v) => v ?? null),
+    /** Parcelas pagas antes de usar o app: não geram fatura, despesa nem limite usado. */
+    paidInstallmentsBefore: z
+      .number({ error: 'Informe quantas parcelas já foram pagas.' })
+      .int({ message: 'Use um número inteiro de parcelas.' })
+      .min(0, { message: 'Não pode ser negativo.' })
+      .max(71, { message: 'Máximo de 71 parcelas já pagas.' })
+      .default(0),
     notes: optionalText(500)
   })
   .strict()
+  .refine((d) => d.paidInstallmentsBefore < d.installmentCount, {
+    message: 'As parcelas já pagas devem ser menos que o total de parcelas.',
+    path: ['paidInstallmentsBefore']
+  })
 export type PurchaseInput = z.input<typeof purchaseInputSchema>
 export const purchaseUpdateSchema = z.object({ id: idSchema, data: purchaseInputSchema }).strict()
 
@@ -90,6 +104,8 @@ export interface PurchaseView {
   purchaseDate: string
   installmentCount: number
   firstInvoiceMonth: string
+  /** Parcelas pagas antes de usar o app (não existem em fatura). */
+  paidInstallmentsBefore: number
   notes: string | null
   /** Parcelas em faturas ainda não quitadas. */
   remainingInstallments: number

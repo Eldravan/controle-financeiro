@@ -248,7 +248,7 @@ export class MovementsRepo {
     }
     const rows = this.db
       .prepare(
-        `SELECT it.id, it.purchase_id, it.number, it.amount_cents, p.description, p.purchase_date, p.installment_count,
+        `SELECT it.id, it.purchase_id, it.number, it.amount_cents, p.description, p.purchase_date, p.installment_count, p.paid_installments_before,
                 i.due_date, i.reference_month, c.id AS category_id, c.name AS category_name, c.color AS category_color,
                 c.icon AS category_icon, cc.id AS card_id, cc.name AS card_name, cc.color AS card_color
            FROM installments it
@@ -270,6 +270,7 @@ export class MovementsRepo {
       purchaseDate: r.purchase_date as string,
       installmentNumber: r.number as number,
       installmentCount: r.installment_count as number,
+      paidInstallmentsBefore: r.paid_installments_before as number,
       invoiceMonth: r.reference_month as string,
       category: {
         id: r.category_id as number,

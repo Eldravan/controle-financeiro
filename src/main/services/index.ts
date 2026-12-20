@@ -1,3 +1,4 @@
+import { ProfileService } from './profileService'
 import type { AppInfo } from '@shared/ipc'
 import { todayIso } from '@shared/date'
 import { movementFilterSchema, type MovementFilter, type MovementRow, type MovementSummary } from '@shared/schemas/finance'
@@ -14,6 +15,7 @@ import { PlanningService } from './planningService'
 import { ReportService } from './reportService'
 import { CategoryService } from './categoryService'
 import { SettingsService } from './settingsService'
+import { SpreadsheetService } from './spreadsheetService'
 import { TransactionService } from './transactionService'
 import { TransferService } from './transferService'
 
@@ -30,11 +32,15 @@ export interface Services {
   patrimony: PatrimonyService
   planning: PlanningService
   reports: ReportService
+  spreadsheet: SpreadsheetService
+  profile: ProfileService
   movements: {
     list: (filter: MovementFilter) => MovementRow[]
     summary: (filter: MovementFilter) => MovementSummary
   }
   appInfo: () => AppInfo
+  /** Data de hoje (ISO) usada pelos serviços. */
+  today: () => string
 }
 
 export function createServices(
@@ -51,12 +57,17 @@ export function createServices(
   const benefits = new BenefitService(db, today)
   const patrimony = new PatrimonyService(db, today, { accounts, investments, debts, cards })
   const planning = new PlanningService(db, today, settings)
+  const categories = new CategoryService(db)
+  const transactions = new TransactionService(db)
+  const transfers = new TransferService(db)
   return {
+    today,
+    profile: new ProfileService(db),
     settings,
     accounts,
-    categories: new CategoryService(db),
-    transactions: new TransactionService(db),
-    transfers: new TransferService(db),
+    categories,
+    transactions,
+    transfers,
     benefits,
     cards,
     debts,
@@ -64,6 +75,16 @@ export function createServices(
     patrimony,
     planning,
     reports: new ReportService(db, today, { settings, accounts, benefits, cards, debts, investments, patrimony, planning }),
+    spreadsheet: new SpreadsheetService(db, today, {
+      accounts,
+      patrimony,
+      categories,
+      cards,
+      transactions,
+      transfers,
+      debts,
+      investments
+    }),
     movements: {
       list: (f) => movements.list(movementFilterSchema.parse(f)),
       summary: (f) => movements.summary(movementFilterSchema.parse(f))

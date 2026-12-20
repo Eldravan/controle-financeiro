@@ -33,6 +33,7 @@ export interface PurchaseRow {
   purchase_date: string
   installment_count: number
   first_invoice_month: string
+  paid_installments_before: number
   notes: string | null
 }
 
@@ -54,6 +55,7 @@ export interface PurchaseRecord {
   purchaseDate: string
   installmentCount: number
   firstInvoiceMonth: string
+  paidInstallmentsBefore: number
   notes: string | null
 }
 
@@ -176,10 +178,10 @@ export class CardsRepo {
     return Number(
       this.db
         .prepare(
-          `INSERT INTO credit_card_purchases (card_id, description, total_cents, category_id, purchase_date, installment_count, first_invoice_month, notes)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO credit_card_purchases (card_id, description, total_cents, category_id, purchase_date, installment_count, first_invoice_month, paid_installments_before, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
-        .run(p.cardId, p.description, p.totalCents, p.categoryId, p.purchaseDate, p.installmentCount, p.firstInvoiceMonth, p.notes)
+        .run(p.cardId, p.description, p.totalCents, p.categoryId, p.purchaseDate, p.installmentCount, p.firstInvoiceMonth, p.paidInstallmentsBefore, p.notes)
         .lastInsertRowid
     )
   }
@@ -187,9 +189,9 @@ export class CardsRepo {
     this.db
       .prepare(
         `UPDATE credit_card_purchases SET card_id = ?, description = ?, total_cents = ?, category_id = ?, purchase_date = ?,
-                installment_count = ?, first_invoice_month = ?, notes = ?, updated_at = datetime('now') WHERE id = ?`
+                installment_count = ?, first_invoice_month = ?, paid_installments_before = ?, notes = ?, updated_at = datetime('now') WHERE id = ?`
       )
-      .run(p.cardId, p.description, p.totalCents, p.categoryId, p.purchaseDate, p.installmentCount, p.firstInvoiceMonth, p.notes, id)
+      .run(p.cardId, p.description, p.totalCents, p.categoryId, p.purchaseDate, p.installmentCount, p.firstInvoiceMonth, p.paidInstallmentsBefore, p.notes, id)
   }
   deletePurchase(id: number): void {
     this.db.prepare('DELETE FROM credit_card_purchases WHERE id = ?').run(id)

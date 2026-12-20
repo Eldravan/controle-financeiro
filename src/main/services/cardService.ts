@@ -129,6 +129,7 @@ export class CardService {
         purchaseDate: p.purchase_date,
         installmentCount: p.installment_count,
         firstInvoiceMonth: p.first_invoice_month,
+        paidInstallmentsBefore: p.paid_installments_before,
         notes: p.notes,
         remainingInstallments,
         remainingCents,
@@ -156,7 +157,8 @@ export class CardService {
       record.totalCents !== current.total_cents ||
       record.purchaseDate !== current.purchase_date ||
       record.installmentCount !== current.installment_count ||
-      record.firstInvoiceMonth !== current.first_invoice_month
+      record.firstInvoiceMonth !== current.first_invoice_month ||
+      record.paidInstallmentsBefore !== current.paid_installments_before
     if (locked && scheduleChanged) {
       throw new DomainError(
         'Esta compra já tem parcela em fatura com pagamento. Só é possível alterar descrição, categoria e observações.'
@@ -298,7 +300,7 @@ export class CardService {
   }
 
   private writeInstallments(purchaseId: number, record: PurchaseRecord, card: CardRow): void {
-    for (const part of installmentPlan(record.totalCents, record.installmentCount, record.firstInvoiceMonth)) {
+    for (const part of installmentPlan(record.totalCents, record.installmentCount, record.firstInvoiceMonth, record.paidInstallmentsBefore)) {
       const invoiceId = this.ensureInvoice(card, part.invoiceMonth)
       this.repo.insertInstallment(purchaseId, invoiceId, part.number, part.amountCents)
     }
@@ -321,12 +323,18 @@ export class CardService {
       throw new DomainError('O valor é pequeno demais para essa quantidade de parcelas.')
     }
 
-    const automatic = invoiceMonthForPurchase(data.purchaseDate, card.closing_day, card.due_day)
-    const firstInvoiceMonth = data.firstInvoiceMonth ?? automatic
+    const paidBefore = data.paidInstallmentsBefore
     const purchaseMonth = monthKeyOf(data.purchaseDate)
-    if (firstInvoiceMonth < purchaseMonth || firstInvoiceMonth > addMonths(automatic, 12)) {
+    const byPurchase = invoiceMonthForPurchase(data.purchaseDate, card.closing_day, card.due_day)
+    // Com parcelas já pagas, a próxima vai, por padrão, para a próxima fatura em aberto a partir de hoje.
+    const byToday = invoiceMonthForPurchase(this.today(), card.closing_day, card.due_day)
+    const automatic = paidBefore > 0 && byToday > byPurchase ? byToday : byPurchase
+    const firstInvoiceMonth = data.firstInvoiceMonth ?? automatic
+    const latest = addMonths(automatic, 12)
+    if (firstInvoiceMonth < purchaseMonth || firstInvoiceMonth > latest) {
+      const which = paidBefore > 0 ? `A parcela ${paidBefore + 1}` : 'A primeira parcela'
       throw new DomainError(
-        `A primeira parcela deve cair entre ${formatMonthLabel(purchaseMonth)} e ${formatMonthLabel(addMonths(automatic, 12))} (compra em ${formatDateBR(data.purchaseDate)}).`
+        `${which} deve cair entre ${formatMonthLabel(purchaseMonth)} e ${formatMonthLabel(latest)} (compra em ${formatDateBR(data.purchaseDate)}).`
       )
     }
     return {
@@ -339,6 +347,7 @@ export class CardService {
         purchaseDate: data.purchaseDate,
         installmentCount: data.installmentCount,
         firstInvoiceMonth,
+        paidInstallmentsBefore: paidBefore,
         notes: data.notes
       }
     }

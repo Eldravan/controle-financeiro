@@ -10,10 +10,11 @@ import {
   type AccountView,
   type AccountsSummary
 } from '@shared/schemas/finance'
+import { centsSchema, idSchema } from '@shared/schemas/common'
 import { transaction, type Db } from '../db/connection'
 import { AccountsRepo, type AccountRecord } from '../repositories/accountsRepo'
 import { TransactionsRepo } from '../repositories/transactionsRepo'
-import { assertBalanceRules, requireAccount, requireDateOnOrAfterStart } from './guards'
+import { assertBalanceRules, requireAccount, requireActive, requireDateOnOrAfterStart } from './guards'
 
 /** Contas e Carteiras: cadastro, saldos calculados, arquivamento e ajustes. */
 export class AccountService {
@@ -131,6 +132,37 @@ export class AccountService {
         notes: null
       })
       assertBalanceRules(this.repo, [account.id])
+    })
+  }
+
+  /**
+   * Ajuste com valor informado diretamente (positivo ou negativo), usado na
+   * importação da planilha. Como o ajuste manual, não é receita nem despesa.
+   */
+  addAdjustment(input: { accountId: number; amountCents: number; date: string; description: string | null }): number {
+    const data = accountAdjustSchema
+      .pick({ date: true, description: true })
+      .extend({ accountId: idSchema, amountCents: centsSchema.refine((v) => v !== 0, { message: 'O ajuste não pode ser zero.' }) })
+      .parse(input)
+    const account = requireAccount(this.repo, data.accountId)
+    requireActive(account)
+    requireDateOnOrAfterStart(account, data.date)
+    return transaction(this.db, () => {
+      const id = this.txRepo.insert({
+        kind: 'ajuste',
+        description: data.description ?? 'Ajuste de saldo',
+        amountCents: data.amountCents,
+        categoryId: null,
+        accountId: account.id,
+        date: data.date,
+        dueDate: null,
+        paymentMethod: null,
+        status: 'efetivada',
+        merchant: null,
+        notes: null
+      })
+      assertBalanceRules(this.repo, [account.id])
+      return id
     })
   }
 

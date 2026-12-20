@@ -9,6 +9,7 @@
 | Interface | React 19 + TypeScript + Tailwind 4 | |
 | Gráficos | Recharts 3 | |
 | Validação | zod 4 (mensagens pt-BR) | Mesmos esquemas na interface e no processo principal |
+| Planilha | ExcelJS 4.4.0 (MIT), versão fixa | Validação de dados, notas, painéis congelados e formatos; usado só no processo principal |
 | Build | electron-vite 6 / Vite 8 | |
 | Testes | Vitest 5 | Regras de negócio testadas sem Electron, com banco em memória |
 | Instalador | electron-builder 26 (NSIS) | |
@@ -23,6 +24,9 @@ src/
     repositories/       consultas SQL
     services/           regras de negócio (uma classe por módulo)
     ipc/                registro dos canais (remetente + zod)
+    spreadsheet/        planilha Excel: layout, gerador, leitor, conversão de células, importador, checagem do .zip
+    profile/            leitura do tipo de imagem e redução da foto de perfil
+    fileDialogs.ts      diálogos nativos de abrir/salvar (caminhos nunca saem do processo principal)
   preload/index.ts      expõe só window.api.invoke com lista branca
   renderer/src/         React (features/<tela>, components/ui, hooks, lib)
   shared/               tipos, esquemas zod, contrato IPC, dinheiro, datas, regras puras
@@ -60,6 +64,8 @@ O contrato de todos os canais fica em `src/shared/ipc.ts` (`IpcContract`). Um te
 | 1 | Esquema inicial, views de saldo, categorias padrão |
 | 2 | Parcelas de dívida pagas antes do app; marco de saldo da dívida |
 | 3 | Marco de movimentações na avaliação de investimentos |
+| 4 | Perfil opcional (nome e foto PNG até 256×256, linha única) — v1.1 |
+| 5 | Parcelas de compra no cartão pagas antes do app (`paid_installments_before`) — v1.1 |
 
 ### Regras de armazenamento
 
@@ -96,6 +102,42 @@ Implementadas em `repositories/movementsRepo.ts` (`summary`), `categoriesRepo.sp
 - Se o dia de vencimento for maior que o de fechamento, o fechamento cai no mesmo mês do vencimento; senão, no mês anterior.
 - Uma compra feita no dia do fechamento ou depois vai para a fatura seguinte.
 - Os centavos que sobram na divisão em parcelas são distribuídos, um a um, a partir da primeira parcela (100,00 em 3x = 33,34 + 33,33 + 33,33).
+- **Parcelas pagas antes do app** (`paid_installments_before`, migração 5): o valor continua dividido sobre o total e o total de parcelas, mas as primeiras *k* não são gravadas. Só as restantes viram `installments`, com a numeração original (5/10…), a partir de `first_invoice_month` — que nessas compras é o mês da primeira parcela **gravada**. Sem mês informado, é a próxima fatura em aberto a partir de hoje. Como despesa e limite saem das parcelas gravadas, as já pagas não contam em nenhum dos dois.
+
+## Planilha Excel (v1.1)
+
+Única saída e entrada de dados em arquivo, sempre num `.xlsx` que o usuário escolhe num diálogo nativo. Código em `src/main/spreadsheet` e `services/spreadsheetService.ts`.
+
+- **Layout único:** `spreadsheet/layout.ts` define abas, colunas, tipos, listas e exemplos. O modelo, a exportação e a importação leem dele.
+- **Modelo e exportação** (`workbook.ts`): aba "Comece aqui", abas de dados com cabeçalho congelado, `*` nas obrigatórias, notas, validação de dados (listas fixas numa aba oculta "Listas" e listas que apontam para os nomes de outras abas), formatos R$ e dd/mm/aaaa. A exportação acrescenta a aba "Resumo" (protegida, ignorada na importação). A planilha exportada **não é criptografada**; o manual e a tela avisam.
+
+### Importação em duas etapas (IPC)
+
+```
+spreadsheet:analyze  → diálogo "Abrir" no main → lê o arquivo → simula tudo numa transação desfeita
+                       ← resumo, problemas, duplicados e um token (uuid, uso único, 30 min)
+spreadsheet:import   → { token, includeDuplicates, onlyValid }  (nunca dados ou caminho)
+                       → refaz a mesma execução numa transação de verdade
+```
+
+- O `import` recusa o token se o banco mudou depois da análise (`total_changes()`), se expirou ou se já foi usado; e cancela tudo se a execução real gerar um erro que a análise não tinha.
+- O `Importer` chama os mesmos serviços da interface (mesmas regras), cada linha num SAVEPOINT. Erros de serviço, zod e SQLite viram problema com aba, linha e coluna. Linhas que dependem de cadastros com erro apontam para a linha de origem.
+- Saldos de dinheiro físico e VA/VR são conferidos só no fim (`withDeferredBalanceChecks`), então a ordem das linhas não importa.
+- Duplicados: comparação com o que já estava no banco antes da importação (por exemplo, lançamento = data, valor, descrição normalizada e conta).
+
+### Limites e segurança do arquivo
+
+- `zipGuard.ts`, antes de abrir com o ExcelJS: até 10 MB; recusa OLE (com senha ou `.xls`), zip sem diretório central, mais de 2.000 entradas, entradas criptografadas, mais de 200 MB descompactados (zip bomb), macros (`vbaProject.bin`, macrosheets) e zip sem `xl/workbook.xml`.
+- Até 50.000 linhas de dados. Fórmulas nunca são calculadas: usa-se só o valor em cache; fórmula sem valor vira erro da linha.
+- O tamanho do arquivo é conferido antes de ler. O caminho escolhido fica no processo principal; a interface recebe só o nome.
+- Um diálogo de arquivo por vez.
+
+## Perfil (v1.1)
+
+- Nome (até 60 letras) e foto opcionais, tabela `profile` (linha única). A foto é guardada no banco, então vai junto ao copiar o `financas.db`.
+- O tipo da imagem é conferido pelo conteúdo (`profile/imageInfo.ts`: PNG, JPEG, WebP), até 5 MB e 64 megapixels, antes de decodificar.
+- A redução para até 256×256 usa `nativeImage` no processo principal e grava PNG. O `nativeImage` não lê WebP: o WebP é decodificado antes numa janela oculta isolada (sandbox, sem preload, sem Node, sem IPC), que devolve um PNG.
+- O resultado é conferido de novo (PNG, ≤ 256×256) antes de gravar. O caminho do arquivo original nunca é guardado.
 
 ## Segurança
 
@@ -130,7 +172,7 @@ Requisito do projeto: nenhum dado sai do computador.
 | `OnlyLoadAppFromAsar` | ligada |
 | `GrantFileProtocolExtraPrivileges` | desligada |
 
-**Fora do escopo por decisão do projeto:** atualização automática, telemetria, backup, exportação e sincronização. Não adicione nenhum desses sem revisar o requisito.
+**Fora do escopo por decisão do projeto:** atualização automática, telemetria, backup automático e sincronização. A única exportação permitida é a planilha `.xlsx` local, iniciada pelo usuário e salva onde ele escolher (v1.1). Não adicione nada além disso sem revisar o requisito.
 
 ## Desenvolvimento
 
@@ -183,4 +225,7 @@ O instalador não é assinado. O Windows SmartScreen mostra um aviso na primeira
 | `cards`, `debts`, `investments` | Faturas, parcelas, limite, dívidas, investimentos e patrimônio |
 | `planning` | Planejamento, Dashboard, relatórios |
 | `integration` | Mês completo usando todos os módulos e consistência entre telas |
-| `ipc` | Lista branca, remetente e validação de entrada em todos os canais |
+| `ipc` | Lista branca, remetente e validação de entrada em todos os canais; canais de planilha e perfil com diálogos falsos |
+| `spreadsheet`, `spreadsheet-import` | Modelo, exportação, ida e volta, cada tipo de registro, erros por linha, duplicados, transação total, arquivos maliciosos |
+| `profile` | Tipo de imagem pelo conteúdo, limites, troca e remoção da foto |
+| `card-paid-before` | Parcelas já pagas antes do app, migração a partir da 1.0 |

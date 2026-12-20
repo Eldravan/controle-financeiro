@@ -1,6 +1,6 @@
 # Manual de uso — Controle Financeiro
 
-O Controle Financeiro organiza o seu dinheiro no computador, sem internet. Não há conta, login, nuvem nem sincronização: tudo fica guardado em um único arquivo no seu Windows.
+O Controle Financeiro organiza o seu dinheiro no computador, sem internet. Não há conta, login, nuvem nem sincronização: tudo fica guardado em um único arquivo no seu Windows. A partir da versão 1.1, você também pode preencher seus dados numa planilha do Excel e trazer para o app, ou levar tudo do app para uma planilha.
 
 ## Sumário
 
@@ -17,14 +17,15 @@ O Controle Financeiro organiza o seu dinheiro no computador, sem internet. Não 
 11. [Dashboard](#11-dashboard)
 12. [Relatórios](#12-relatórios)
 13. [Configurações](#13-configurações)
-14. [Como o app conta o dinheiro](#14-como-o-app-conta-o-dinheiro)
-15. [Perguntas frequentes](#15-perguntas-frequentes)
+14. [Planilha Excel](#14-planilha-excel)
+15. [Como o app conta o dinheiro](#15-como-o-app-conta-o-dinheiro)
+16. [Perguntas frequentes](#16-perguntas-frequentes)
 
 ---
 
 ## 1. Instalação
 
-1. Execute `Controle-Financeiro-Setup-1.0.0.exe`.
+1. Execute `Controle-Financeiro-Setup-1.1.0.exe`. Se você já usa a versão 1.0, é só instalar por cima: seus dados continuam lá.
 2. O Windows pode mostrar o aviso "O Windows protegeu o computador", porque o instalador não tem assinatura digital de uma empresa. Clique em **Mais informações** e depois em **Executar assim mesmo**.
 3. Escolha a pasta de instalação. Não é preciso ser administrador: o app é instalado só para o seu usuário.
 4. Ao final, o app fica disponível no menu Iniciar e na área de trabalho.
@@ -86,6 +87,7 @@ O app já vem com categorias de receita e despesa, e você pode criar, editar e 
 
 - **Cadastro:** nome, limite, dia de fechamento e dia de vencimento. O app mostra como fica o calendário da fatura.
 - **Compras:** registre pela **Nova movimentação**, escolhendo o cartão em "Pago com" e o número de parcelas (até 24x pela tela).
+- **Compra que já estava em andamento:** se você começou a usar o app no meio de um parcelamento, preencha **"Parcelas já pagas antes de usar o app"**. Exemplo: TV em 10x com 4 parcelas já pagas → o app lança só da 5/10 à 10/10, a partir da próxima fatura em aberto. As 4 já pagas não contam como despesa nem ocupam limite. Na tela de cartões aparece "4 de 10 pagas antes do app".
 - **Em que fatura cai:** uma compra feita no dia do fechamento ou depois vai para a fatura seguinte.
 - **Quando conta como despesa:** cada parcela entra como despesa **no mês em que a fatura vence**, e não no dia da compra.
 - **Limite disponível:** desconta tudo o que ainda não foi pago, inclusive parcelas futuras.
@@ -157,13 +159,53 @@ Passe o mouse sobre as barras para ver os valores. Cada gráfico tem **Ver em ta
 
 ## 13. Configurações
 
-- **Tema:** claro, escuro ou o do sistema.
+- **Perfil (opcional):** seu nome e uma foto (PNG, JPG ou WebP, até 5 MB) aparecem no topo do menu lateral. Sem foto, aparecem as iniciais do nome. Dá para trocar ou remover quando quiser. A foto é reduzida e guardada dentro do banco do app; o arquivo original não é usado depois.- **Tema:** claro, escuro ou o do sistema.
 - **Primeiro dia do mês financeiro:** útil se você organiza o mês pela data do salário. Por exemplo, com dia 5, "dezembro" vai de 05/12 a 04/01. Vale para o histórico, as categorias, o planejamento, o Dashboard e os relatórios.
 - **Ocultar valores:** troca os valores por ••••• (útil ao compartilhar a tela). A opção fica salva.
 - **Menu lateral recolhido:** mostra só os ícones no menu.
+- **Planilha Excel:** baixar o modelo, importar e exportar (veja o próximo capítulo).
 - **Privacidade e dados:** mostra onde fica o banco de dados e a versão do app.
 
-## 14. Como o app conta o dinheiro
+## 14. Planilha Excel
+
+Fica em **Configurações → Planilha Excel**. Os arquivos ficam só no seu computador, no lugar que você escolher; o app não manda nada para a internet.
+
+### Baixar o modelo
+
+1. Clique em **Baixar modelo** e escolha onde salvar.
+2. Abra o arquivo no Excel (ou LibreOffice). A primeira aba, **Comece aqui**, explica tudo.
+3. Cada aba é um tipo de dado: Contas, Cartões, Categorias, Lançamentos, Compras no cartão, Transferências, Pagamentos de fatura, Dívidas, Pagamentos de dívidas, Investimentos, Movimentações e Valores dos investimentos.
+4. Colunas com `*` são obrigatórias. Passe o mouse no cabeçalho para ler a explicação de cada coluna.
+5. Onde aparece uma setinha, escolha da **lista suspensa** (tipo de conta, categoria, cartão…).
+6. A linha cinza em itálico é só um **exemplo**: pode apagar ou escrever por cima. Se ficar igual, ela é ignorada.
+
+Dicas: valores como `1.234,56` ou `R$ 1.234,56`; datas como `05/12/2026`. Comece pelas abas Contas e Cartões, porque as outras abas usam os nomes delas.
+
+### Importar
+
+1. Clique em **Importar planilha** e escolha o arquivo `.xlsx`.
+2. O app **analisa sem gravar nada** e mostra uma prévia:
+   - quantos registros novos entram em cada aba e quantos já existiam;
+   - a lista de **problemas**, com aba, linha, coluna e o que corrigir. Exemplo: *Lançamentos, linha 7, Data: "31/13/2026" não é uma data válida*;
+   - os **possíveis duplicados**: lançamentos iguais aos que já estão no app (mesma data, valor e descrição). Eles ficam de fora, a menos que você marque.
+3. Se houver problemas, corrija no Excel, salve e importe de novo. Ou marque **Importar só as linhas válidas** (as linhas com erro, e as que dependem delas, ficam de fora).
+4. Clique em **Importar**. Tudo é gravado de uma vez: se algo der errado, nada é gravado.
+
+O que o app faz ao importar:
+
+- Contas, cartões e categorias que já existem (mesmo nome, sem ligar para maiúsculas ou acentos) são reaproveitados.
+- Valem as mesmas regras de quando você lança pela tela: parcelas de cartão, faturas, saldos e benefícios.
+- Importar a mesma planilha duas vezes não duplica nada.
+- Fórmulas não são executadas: o app usa o valor que o Excel já calculou.
+- O app recusa arquivo acima de 10 MB ou de 50 mil linhas, arquivo com macro, com senha, ou no formato antigo `.xls`.
+
+### Exportar
+
+Clique em **Exportar** e escolha onde salvar. A planilha tem todos os seus dados, no mesmo formato do modelo, mais uma aba **Resumo** com saldos e patrimônio do dia (só para consulta; ela é ignorada ao importar).
+
+> **Atenção:** a planilha exportada **não é criptografada**. Qualquer pessoa que abrir o arquivo vê seus dados. Guarde em lugar seguro e apague quando não precisar mais.
+
+## 15. Como o app conta o dinheiro
 
 Para que nada seja contado duas vezes:
 
@@ -181,11 +223,22 @@ Para que nada seja contado duas vezes:
 | Ajuste de saldo | Não | Não | Sim |
 | Lançamento pendente | — | — | Não, até ser efetivado |
 
-## 15. Perguntas frequentes
+## 16. Perguntas frequentes
 
 ### Onde ficam os meus dados?
 
-Em um único arquivo: `%APPDATA%\Controle Financeiro\financas.db`. O caminho exato aparece em **Configurações → Privacidade e dados**. O app não faz backup, exportação nem sincronização desse arquivo, e não envia nada para a internet.
+Em um único arquivo: `%APPDATA%\Controle Financeiro\financas.db`. O caminho exato aparece em **Configurações → Privacidade e dados**. O app não faz backup automático nem sincronização, e não envia nada para a internet. A única saída de dados é a **exportação para Excel**, que só acontece quando você clica em Exportar e escolhe onde salvar.
+
+### Como levo meus dados para outro computador?
+
+Duas formas:
+
+1. **Copiar o banco:** feche o app, copie o arquivo `financas.db` para a mesma pasta no outro computador (com o app instalado e fechado). Leva tudo, inclusive o perfil e a foto.
+2. **Pela planilha:** no computador antigo, **Exportar**; no novo, **Importar planilha** com esse arquivo. Leva todos os lançamentos e cadastros (o perfil não vai na planilha).
+
+### Faço backup como?
+
+O app não faz backup sozinho. Você pode guardar uma cópia do `financas.db` (com o app fechado) ou exportar para Excel de vez em quando. Lembre que a planilha não é criptografada.
 
 ### Desinstalar apaga meus dados?
 
