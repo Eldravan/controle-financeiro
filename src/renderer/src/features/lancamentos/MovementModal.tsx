@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowDownCircle, ArrowLeftRight, ArrowUpCircle, Lock } from 'lucide-react'
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, type PaymentMethod, type TransactionStatus } from '@shared/domain'
-import { formatMonthLabel, todayIso } from '@shared/date'
+import { formatMonthLabel, isValidIsoDate, todayIso } from '@shared/date'
 import { invoiceMonthForPurchase } from '@shared/cards'
 import type { CardView, PurchaseView } from '@shared/schemas/cards'
 import type { AccountView, CategoryView, MovementRow } from '@shared/schemas/finance'
@@ -130,6 +130,7 @@ function MovementForm({ options, onDone }: { options: MovementModalOptions; onDo
   )
   const [cardId, setCardId] = useState<number | ''>(editP?.cardId ?? (preset ? (options.cardId ?? '') : (last.cardId ?? '')))
   const [installments, setInstallments] = useState(editP?.installmentCount ?? 1)
+  const [paidBefore, setPaidBefore] = useState(editP?.paidInstallmentsBefore ?? 0)
   const [date, setDate] = useState(editP?.purchaseDate ?? options.edit?.date ?? todayIso())
   const [status, setStatus] = useState<TransactionStatus>(editTx?.status ?? 'efetivada')
   const [dueDate, setDueDate] = useState(editTx?.dueDate ?? '')
@@ -165,7 +166,21 @@ function MovementForm({ options, onDone }: { options: MovementModalOptions; onDo
   const selectedCard = mode === 'despesa' ? cards.find((c) => c.id === cardId) : undefined
   const isCard = selectedCard !== undefined
   const locked = editP?.locked ?? false
-  const firstInvoice = selectedCard ? invoiceMonthForPurchase(date, selectedCard.closingDay, selectedCard.dueDay) : null
+  const effectivePaidBefore = installments > 1 ? Math.min(paidBefore, installments - 1) : 0
+  // Sem parcelas pagas antes: fatura pela data da compra. Com elas: a próxima fatura em aberto a partir de hoje.
+  const firstInvoice = (() => {
+    // Enquanto a data está sendo digitada (incompleta), não há fatura para mostrar.
+    if (!selectedCard || !isValidIsoDate(date)) return null
+    const byPurchase = invoiceMonthForPurchase(date, selectedCard.closingDay, selectedCard.dueDay)
+    if (effectivePaidBefore === 0) return byPurchase
+    const byToday = invoiceMonthForPurchase(todayIso(), selectedCard.closingDay, selectedCard.dueDay)
+    return byToday > byPurchase ? byToday : byPurchase
+  })()
+  const sameSchedule =
+    !!editP && editP.purchaseDate === date && editP.cardId === selectedCard?.id && editP.paidInstallmentsBefore === effectivePaidBefore
+  const firstLabel = effectivePaidBefore > 0 ? `Parcela ${effectivePaidBefore + 1}/${installments}` : '1ª parcela'
+  /** Só as parcelas lançadas ocupam limite. */
+  const committedByThis = installments > 0 ? Math.round((amount * (installments - effectivePaidBefore)) / installments) : amount
 
   // Se a conta lembrada/pré-selecionada não serve para o modo atual, limpa.
   useEffect(() => {
@@ -241,7 +256,8 @@ function MovementForm({ options, onDone }: { options: MovementModalOptions; onDo
           categoryId,
           purchaseDate: date,
           installmentCount: installments,
-          firstInvoiceMonth: editP && !locked && editP.cardId === selectedCard.id && editP.purchaseDate === date ? editP.firstInvoiceMonth : null,
+          firstInvoiceMonth: editP && !locked && sameSchedule ? editP.firstInvoiceMonth : null,
+          paidInstallmentsBefore: effectivePaidBefore,
           notes: notes || null
         }
         if (editP) await call('purchases:update', { id: editP.id, data })
@@ -449,15 +465,44 @@ function MovementForm({ options, onDone }: { options: MovementModalOptions; onDo
                 )}
               </Field>
               <div className="flex flex-col justify-end pb-2 text-xs text-slate-500 dark:text-slate-400">
-                {editP && editP.purchaseDate === date && editP.cardId === selectedCard.id ? (
-                  <span>1ª parcela na fatura de {formatMonthLabel(editP.firstInvoiceMonth).toLowerCase()}</span>
+                {editP && sameSchedule ? (
+                  <span>
+                    {firstLabel} na fatura de {formatMonthLabel(editP.firstInvoiceMonth).toLowerCase()}
+                  </span>
                 ) : (
-                  firstInvoice && <span>1ª parcela na fatura de {formatMonthLabel(firstInvoice).toLowerCase()}</span>
+                  firstInvoice && (
+                    <span>
+                      {firstLabel} na fatura de {formatMonthLabel(firstInvoice).toLowerCase()}
+                    </span>
+                  )
                 )}
-                {amount > selectedCard.availableCents + (editP?.remainingCents ?? 0) && (
+                {committedByThis > selectedCard.availableCents + (editP?.remainingCents ?? 0) && (
                   <span className="font-medium text-amber-600 dark:text-amber-400">Acima do limite disponível</span>
                 )}
               </div>
+              {installments > 1 && (
+                <Field
+                  label="Parcelas já pagas antes de usar o app"
+                  className="col-span-2"
+                  hint="Ex.: compra em 10x com 4 parcelas já pagas → o app lança da 5/10 à 10/10. As já pagas não contam como despesa nem ocupam limite."
+                >
+                  {(id) => (
+                    <Select
+                      id={id}
+                      value={effectivePaidBefore}
+                      disabled={locked}
+                      onChange={(e) => setPaidBefore(Number(e.target.value))}
+                      className="w-56"
+                    >
+                      {Array.from({ length: installments }, (_, n) => n).map((n) => (
+                        <option key={n} value={n}>
+                          {n === 0 ? 'Nenhuma (compra nova)' : `${n} de ${installments}`}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+              )}
             </div>
           ) : (
           <div className="grid grid-cols-2 gap-3">

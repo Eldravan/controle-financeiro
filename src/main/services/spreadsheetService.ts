@@ -379,6 +379,7 @@ export class SpreadsheetService {
       purchase_date: string
       installment_count: number
       first_invoice_month: string
+      paid_installments_before: number
       notes: string | null
     }>(`SELECT * FROM credit_card_purchases ORDER BY purchase_date, id`).map((p) => [
       date(p.purchase_date),
@@ -386,6 +387,7 @@ export class SpreadsheetService {
       p.description,
       money(p.total_cents),
       p.installment_count,
+      p.paid_installments_before > 0 ? p.paid_installments_before : null,
       categoryName.get(p.category_id) ?? null,
       month(p.first_invoice_month),
       blank(p.notes)

@@ -29,15 +29,19 @@ export function invoiceMonthForPurchase(date: IsoDate, closingDay: number, dueDa
   return addMonths(start, 4)
 }
 
-/** Plano de parcelas: valor e fatura de cada uma. */
+/**
+ * Plano de parcelas: valor e fatura de cada uma.
+ * O valor é dividido sobre o total e o total de parcelas (os centavos de sobra
+ * ficam nas primeiras). Com parcelas já pagas antes do app, elas são puladas:
+ * só as restantes entram, com a numeração original, a partir de firstInvoiceMonth.
+ */
 export function installmentPlan(
   totalCents: number,
   count: number,
-  firstInvoiceMonth: MonthKey
+  firstInvoiceMonth: MonthKey,
+  paidBefore = 0
 ): Array<{ number: number; amountCents: number; invoiceMonth: MonthKey }> {
-  return splitInstallments(totalCents, count).map((amountCents, i) => ({
-    number: i + 1,
-    amountCents,
-    invoiceMonth: addMonths(firstInvoiceMonth, i)
-  }))
+  return splitInstallments(totalCents, count)
+    .map((amountCents, i) => ({ number: i + 1, amountCents, invoiceMonth: addMonths(firstInvoiceMonth, i - paidBefore) }))
+    .slice(paidBefore)
 }

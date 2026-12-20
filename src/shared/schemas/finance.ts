@@ -250,6 +250,8 @@ export type MovementRow =
       purchaseDate: string
       installmentNumber: number
       installmentCount: number
+      /** Parcelas da compra pagas antes de usar o app (não aparecem no histórico). */
+      paidInstallmentsBefore: number
       invoiceMonth: string
       category: { id: number; name: string; color: string; icon: string }
       card: CardRef

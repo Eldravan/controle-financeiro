@@ -129,7 +129,7 @@ export function TransactionsPage(): ReactNode {
       row.source === 'cartao' ? (
         row.installmentCount > 1 ? (
           <>
-            Excluir a compra "{row.description}" inteira? As {row.installmentCount} parcelas serão removidas das faturas. Esta ação não pode ser desfeita.
+            Excluir a compra "{row.description}" inteira? As {row.installmentCount - row.paidInstallmentsBefore} parcelas lançadas serão removidas das faturas. Esta ação não pode ser desfeita.
           </>
         ) : (
           <>Excluir a compra "{row.description}"? Ela será removida da fatura. Esta ação não pode ser desfeita.</>
@@ -439,6 +439,7 @@ function RowDescription({ row }: { row: MovementRow }): ReactNode {
           </div>
           <div className="truncate text-xs text-slate-500 dark:text-slate-400">
             {row.category.name} · compra em {formatDateBR(row.purchaseDate)}
+            {row.paidInstallmentsBefore > 0 && ` · ${row.paidInstallmentsBefore} de ${row.installmentCount} pagas antes do app`}
           </div>
         </div>
       </div>

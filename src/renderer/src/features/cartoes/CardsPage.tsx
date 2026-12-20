@@ -266,7 +266,7 @@ function CardDetail({
       message:
         p.installmentCount > 1 ? (
           <>
-            Excluir <strong>{p.description}</strong>? As {p.installmentCount} parcelas saem de todas as faturas.
+            Excluir <strong>{p.description}</strong>? As {p.installmentCount - p.paidInstallmentsBefore} parcelas lançadas saem de todas as faturas.
           </>
         ) : (
           <>
@@ -462,6 +462,7 @@ function CardDetail({
                         <div className="truncate font-medium">{p.description}</div>
                         <div className="text-xs text-slate-500 dark:text-slate-400">
                           Compra em {formatDateBR(p.purchaseDate)} · {p.installmentCount}x de {money(Math.round(p.totalCents / p.installmentCount))}
+                          {p.paidInstallmentsBefore > 0 && ` · ${p.paidInstallmentsBefore} de ${p.installmentCount} pagas antes do app`}
                         </div>
                       </div>
                     </div>

@@ -72,6 +72,8 @@ function populated() {
   const c = s.cards.create(card())
   s.cards.createPurchase(purchase(c.id, s.categoryId('Tecnologia')))
   s.cards.createPurchase(purchase(c.id, s.categoryId('Viagens'), { description: 'Passagem', totalCents: 120_000, installmentCount: 10, purchaseDate: '2026-11-20', firstInvoiceMonth: '2026-12', notes: 'férias' }))
+  // Compra em andamento antes do app: 10x com 4 já pagas.
+  s.cards.createPurchase(purchase(c.id, s.categoryId('Tecnologia'), { description: 'Geladeira', totalCents: 250_000, installmentCount: 10, purchaseDate: '2026-08-20', paidInstallmentsBefore: 4 }))
   const inv = s.cards.listInvoices(c.id).find((i) => i.referenceMonth === '2027-01')!
   s.cards.payInvoice({ invoiceId: inv.id, accountId: nubank.id, amountCents: 30_000, date: '2026-12-08' })
 
@@ -183,7 +185,7 @@ describe('Importação: modelo preenchido por uma pessoa nova', () => {
         [d('2026-12-08'), 'Ajuste de saldo', 'Conferência', -10, null, 'Carteira', 'Pago/recebido'],
         [d('2026-12-09'), 'Despesa', 'Treino', 99.9, 'Academia', 'Carteira', 'Pendente']
       ],
-      compras: [[d('2026-12-05'), 'Roxinho', 'Notebook', 3000, 10, 'Tecnologia']],
+      compras: [[d('2026-12-05'), 'Roxinho', 'Notebook', 3000, 10, null, 'Tecnologia']],
       transferencias: [[d('2026-12-06'), 'Nubank', 'Carteira', 200, 'Saque do mês']],
       pagamentosFatura: [[d('2026-12-08'), 'Roxinho', '01/2027', 'Nubank', 300]],
       dividas: [['Empréstimo', 12000, 8000, d('2026-12-01'), d('2026-01-15'), 'Banco X', '1,99', null, 24, 600, 8]],
@@ -288,7 +290,7 @@ describe('Importação: erros com aba, linha, coluna e motivo', () => {
         [d('2026-12-05'), 'Despesa', 'Feira', 45.9, 'Salário', 'Nubank', 'Pago/recebido'],
         [d('2026-12-05'), 'Despesa', 'Feira', 45.9, 'Bruxaria', 'Nubank', 'Pago/recebido']
       ],
-      compras: [[d('2026-12-05'), 'Black', 'TV', 900, 3, 'Tecnologia']]
+      compras: [[d('2026-12-05'), 'Black', 'TV', 900, 3, null, 'Tecnologia']]
     })
     expect(problems).toEqual([
       'Compras no cartão|3|Cartão|O cartão "Black" não existe na aba Cartões nem no app.',
@@ -512,4 +514,36 @@ describe('Importação: arquivos inválidos ou maliciosos', () => {
     const buf = Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer)
     await expect(s.spreadsheet.analyze(buf, 'x.xlsx')).rejects.toThrow(/50\.000 linhas/)
   }, 60_000)
+})
+
+describe('Importação: parcelas já pagas no cartão', () => {
+  it('importa a compra lançando só as parcelas restantes', async () => {
+    const s = setup()
+    const c = s.cards.create(card())
+    const buf = await sheetFrom(s, {
+      compras: [[d('2026-08-20'), 'Roxinho', 'TV', 1000, 10, 4, 'Tecnologia']]
+    })
+    const a = await s.spreadsheet.analyze(buf, 'x.xlsx')
+    expect(a.problems).toEqual([])
+    s.spreadsheet.import({ token: a.token })
+    expect(s.cards.listPurchases(c.id)[0]).toMatchObject({ paidInstallmentsBefore: 4, remainingInstallments: 6, remainingCents: 60_000 })
+    expect(s.cards.listInvoices(c.id).map((i) => i.referenceMonth)[0]).toBe('2027-01')
+  })
+
+  it('parcelas já pagas iguais ou maiores que o total viram erro da linha', async () => {
+    const s = setup()
+    s.cards.create(card())
+    const a = await s.spreadsheet.analyze(
+      await sheetFrom(s, {
+        compras: [
+          [d('2026-08-20'), 'Roxinho', 'TV', 1000, 10, 10, 'Tecnologia'],
+          [d('2026-08-20'), 'Roxinho', 'Sofá', 1000, 10, 80, 'Casa']
+        ]
+      }),
+      'x.xlsx'
+    )
+    const problems = a.problems.map((p) => `${p.sheet}|${p.row}|${p.column}|${p.message}`)
+    expect(problems).toContain('Compras no cartão|3|Parcelas já pagas|As parcelas já pagas devem ser menos que o total de parcelas.')
+    expect(problems).toContain('Compras no cartão|4|Parcelas já pagas|Use um número de 0 a 71.')
+  })
 })

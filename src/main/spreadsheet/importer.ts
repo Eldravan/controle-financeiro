@@ -472,7 +472,7 @@ export class Importer {
       const ok = this.attempt(
         'compras',
         r.row,
-        { description: 'descricao', totalCents: 'valorTotal', installmentCount: 'parcelas', firstInvoiceMonth: 'primeiraFatura', notes: 'observacoes', purchaseDate: 'data' },
+        { description: 'descricao', totalCents: 'valorTotal', installmentCount: 'parcelas', paidInstallmentsBefore: 'parcelasPagas', firstInvoiceMonth: 'primeiraFatura', notes: 'observacoes', purchaseDate: 'data' },
         () =>
           this.svc.cards.createPurchase({
             cardId,
@@ -481,6 +481,7 @@ export class Importer {
             categoryId,
             purchaseDate: date,
             installmentCount: n(v, 'parcelas')!,
+            paidInstallmentsBefore: n(v, 'parcelasPagas') ?? 0,
             firstInvoiceMonth: s(v, 'primeiraFatura'),
             notes: s(v, 'observacoes')
           })
