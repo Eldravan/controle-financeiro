@@ -622,6 +622,8 @@ pages.push(
     ${card('shield-check', C.green, 'Privacidade e dados', '<p>Mostra onde fica o arquivo de dados e a versão do app.</p>')}
     ${card('circle-user-round', C.pink, 'Perfil', '<p>Seu nome e uma foto (PNG, JPG ou WebP, até 5 MB) no topo do menu. Sem foto, aparecem as iniciais. Tudo opcional.</p>')}
     ${card('file-spreadsheet', C.green, 'Planilha Excel', '<p>Baixar o modelo, importar e exportar. Tem um capítulo só para ela, logo a seguir.</p>')}
+    ${card('landmark', '#0f766e', 'Extrato e fatura do banco', '<p>Importar, desfazer e ver as categorias aprendidas. Veja o capítulo 15.</p>')}
+    ${card('tags', C.orange, 'Categorias aprendidas', '<p>O app lembra a categoria de cada loja. Dá para trocar ou apagar.</p>')}
   </div>
   <h2>${icon('calendar-days', { size: 24, color: C.navy })} Primeiro dia do mês financeiro</h2>
   <div class="row">
@@ -738,13 +740,72 @@ pages.push(
 `)
 )
 
-// 15. Como o app conta
+// 15. Extrato e fatura do banco
+const BK = '#0f766e'
+pages.push(
+  page(`
+  ${chapter(15, 'Extrato e fatura do banco', 'O banco já anotou tudo. O app lê para você.', 'landmark', BK)}
+  <p>Baixe o arquivo do banco, escolha no app e confira. A leitura acontece <b>no seu computador</b>, sem internet e sem inteligência artificial.</p>
+  <div class="grid2">
+    ${card('credit-card', C.violet, 'Nubank', '<p>Fatura do cartão em <b>OFX</b> (melhor) ou <b>CSV</b>.</p>')}
+    ${card('landmark', C.orange, 'Itaú', '<p>Extrato da conta em <b>PDF</b>. Se tiver senha, o app pede e não guarda.</p>')}
+  </div>
+  ${steps(
+    [
+      'Cadastre antes o <b>cartão</b> (com fechamento e vencimento certos) e a <b>conta</b>.',
+      'Em <b>Cartões de Crédito</b> ou <b>Receitas e Despesas</b>, clique em ' + btn('Importar extrato ou fatura', 'upload', C.blue) + '.',
+      'Escolha o arquivo, confira o cartão ou a conta e clique em ' + ui('Ver prévia') + '.',
+      'Escolha as categorias que faltam, desmarque o que não quiser e clique em <b>Importar</b>.'
+    ],
+    BK
+  )}
+  ${mock(
+    'Prévia da importação',
+    `<div class="pv-file">${icon('file-text', { size: 15, color: '#64748b' })} fatura-exemplo.ofx · Vencimento: janeiro de 2027</div>
+     <div class="pv-ok">${icon('circle-check', { size: 15, color: '#15803d' })} Conferência certa: a soma bate com o total do banco.</div>
+     <table class="pv">
+       <tr><th>Data</th><th>Descrição</th><th>Valor</th><th>Tipo</th><th>Categoria</th></tr>
+       <tr><td>08/12/2026</td><td>Mercado Exemplo</td><td class="r">− R$ 120,00</td><td>Compra</td><td>Mercado</td></tr>
+       <tr><td>10/12/2026</td><td>Loja Inventada</td><td class="r">− R$ 60,00</td><td>Compra</td><td class="a">Escolher categoria</td></tr>
+       <tr><td>12/12/2026</td><td>Estorno Loja Inventada</td><td class="g">+ R$ 20,00</td><td>Estorno</td><td>Vestuário</td></tr>
+     </table>
+     <div class="mock-actions"><span class="btn ghost">Cancelar</span>${btn('Importar 3 linhas', 'upload', C.blue)}</div>`
+  )}
+  ${tip('Comece pela fatura <b>mais antiga</b> e deixe o <b>extrato da conta por último</b>. Assim eu reconheço as parcelas e cada pagamento acha a sua fatura.', { mood: 'happy', arm: 'point', color: BK })}
+`)
+)
+
+pages.push(
+  page(`
+  <h2>${icon('list-checks', { size: 24, color: BK })} O app confere a soma</h2>
+  <div class="grid3 tight">
+    ${card('circle-check', C.green, 'Bateu', '<p>Pode importar. O banco às vezes arredonda <b>1 centavo</b>: o app aceita e avisa.</p>')}
+    ${card('triangle-alert', C.amber, 'Não bateu', '<p>O app mostra a diferença e só importa se você confirmar.</p>')}
+    ${card('circle-help', C.blue, 'Sem total', '<p>Digite o total que aparece no app do banco para conferir.</p>')}
+  </div>
+  <h2>${icon('sparkles', { size: 24, color: BK })} O que ele reconhece sozinho</h2>
+  <div class="grid2">
+    ${card('layers', C.violet, 'Parcelas', '<p>A 2/3 de uma compra já importada <b>não vira compra nova</b>.</p>')}
+    ${card('receipt', C.green, 'Pagamento da fatura', '<p>No extrato, vem como <b>Pagar fatura</b> e não conta como gasto de novo.</p>')}
+    ${card('arrow-left-right', C.blue, 'Entre suas contas', '<p>Transferência, aplicação e resgate não são receita nem despesa.</p>')}
+    ${card('copy', C.amber, 'Repetidas', '<p>Importou o mesmo arquivo outra vez? <b>Nada duplica.</b></p>')}
+  </div>
+  <h2>${icon('tags', { size: 24, color: BK })} Ele aprende com você</h2>
+  <p>Escolheu a categoria de uma loja? Na próxima fatura ela já vem pronta. Para trocar ou apagar, vá em <b>Configurações → Extrato e fatura do banco → Categorias aprendidas</b>. Essa lista não vai na planilha exportada.</p>
+  ${callout('ok', 'Importou errado?', 'Em <b>Importações feitas</b>, na mesma tela, clique em <b>Desfazer</b>. Só sai o que aquela importação criou. Se a fatura já foi paga, exclua o pagamento antes.')}
+  ${callout('info', 'O que fica de fora:', 'linhas de antes da data do saldo inicial da conta e pagamentos de faturas que não estão no app. A prévia mostra o motivo.')}
+  ${callout('warn', 'Cuidado com os arquivos do banco.', 'Eles continuam na pasta onde você salvou. Depois de importar, apague ou guarde em lugar seguro.')}
+  ${tip('A fatura ainda está aberta? Pode importar mesmo assim. Depois do fechamento, importe de novo: só entram as linhas novas.', { mood: 'wink', arm: 'wave', color: BK })}
+`)
+)
+
+// 16. Como o app conta
 const Y = (t = 'Sim') => `<span class="yes">${icon('check', { size: 14, color: C.green, stroke: 3 })} ${t}</span>`
 const N = (t = 'Não') => `<span class="no">${icon('x', { size: 14, color: C.red, stroke: 3 })} ${t}</span>`
 const D = '<span class="dash-c">—</span>'
 pages.push(
   page(`
-  ${chapter(15, 'Como o app conta o dinheiro', 'A regra de ouro: nada é contado duas vezes.', 'scale', C.green)}
+  ${chapter(16, 'Como o app conta o dinheiro', 'A regra de ouro: nada é contado duas vezes.', 'scale', C.green)}
   <table class="rules">
     <thead><tr><th>Operação</th><th>É receita?</th><th>É despesa?</th><th>Mexe no saldo da conta?</th></tr></thead>
     <tbody>
@@ -773,7 +834,7 @@ pages.push(
 // 16. Seus dados + trocar de computador
 pages.push(
   page(`
-  ${chapter(16, 'Seus dados, sua privacidade', 'Tudo fica no seu computador. Ponto.', 'shield-check', C.blue)}
+  ${chapter(17, 'Seus dados, sua privacidade', 'Tudo fica no seu computador. Ponto.', 'shield-check', C.blue)}
   <div class="grid3 tight">
     ${card('wifi-off', C.blue, 'Sem internet', '<p>O app bloqueia qualquer acesso à rede. Não há conta, login nem nuvem.</p>')}
     ${card('hard-drive', C.violet, 'Um único arquivo', '<p>Tudo fica em <b>financas.db</b>, no seu computador.</p>')}
@@ -808,7 +869,7 @@ pages.push(
     ${callout('stop', 'Substituir apaga o que havia no destino.', 'O app não junta dados de dois computadores: escolha um como principal.')}
     ${callout('warn', 'Guarde a cópia com cuidado:', 'o arquivo não é criptografado. Use a mesma versão do app (ou uma mais nova) no destino.')}
   </div>
-  <p class="small">${icon('file-spreadsheet', { size: 14, color: '#1d6f42' })} Outro caminho: <b>Exportar</b> no computador antigo e <b>Importar planilha</b> no novo (capítulo 14). Leva lançamentos e cadastros; o perfil e a foto não vão na planilha.</p>
+  <p class="small">${icon('file-spreadsheet', { size: 14, color: '#1d6f42' })} Outro caminho: <b>Exportar</b> no computador antigo e <b>Importar planilha</b> no novo (capítulo 14). Leva lançamentos e cadastros; o perfil, a foto e as categorias aprendidas não vão na planilha.</p>
 `)
 )
 
@@ -823,7 +884,7 @@ const faq = [
 ]
 pages.push(
   page(`
-  ${chapter(17, 'Perguntas frequentes', 'As dúvidas que mais aparecem, respondidas.', 'circle-help', C.violet)}
+  ${chapter(18, 'Perguntas frequentes', 'As dúvidas que mais aparecem, respondidas.', 'circle-help', C.violet)}
   <div class="faq">
     ${faq
       .map(

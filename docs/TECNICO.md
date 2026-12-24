@@ -25,6 +25,7 @@ src/
     services/           regras de negócio (uma classe por módulo)
     ipc/                registro dos canais (remetente + zod)
     spreadsheet/        planilha Excel: layout, gerador, leitor, conversão de células, importador, checagem do .zip
+    statements/         extrato e fatura do banco: leitores por banco, OFX, CSV, PDF, nomes de lojas
     profile/            leitura do tipo de imagem e redução da foto de perfil
     fileDialogs.ts      diálogos nativos de abrir/salvar (caminhos nunca saem do processo principal)
   preload/index.ts      expõe só window.api.invoke com lista branca
@@ -66,6 +67,7 @@ O contrato de todos os canais fica em `src/shared/ipc.ts` (`IpcContract`). Um te
 | 3 | Marco de movimentações na avaliação de investimentos |
 | 4 | Perfil opcional (nome e foto PNG até 256×256, linha única) — v1.1 |
 | 5 | Parcelas de compra no cartão pagas antes do app (`paid_installments_before`) — v1.1 |
+| 6 | Estornos (`invoice_credits`), categorias aprendidas e histórico de importações — v1.2 |
 
 ### Regras de armazenamento
 
@@ -86,14 +88,14 @@ O contrato de todos os canais fica em `src/shared/ipc.ts` (`IpcContract`). Um te
 Implementadas em `repositories/movementsRepo.ts` (`summary`), `categoriesRepo.spending` e `services/reportService.ts`, e verificadas por `tests/integration.test.ts`.
 
 - **Receitas:** lançamentos `receita` efetivados. Crédito de benefício, transferência, resgate e ajuste não são receita.
-- **Despesas:** lançamentos `despesa` efetivados em contas convencionais, mais as **parcelas de cartão cuja fatura vence no período**.
+- **Despesas:** lançamentos `despesa` efetivados em contas convencionais, mais as **parcelas de cartão cuja fatura vence no período**, menos os **estornos** dessas faturas.
 - **Consumo com VA/VR:** despesas em contas de benefício, mostradas à parte.
 - **Não são despesa:**
   - pagamento de fatura, porque a compra já foi contada nas parcelas;
   - pagamento de dívida, que é mostrado à parte e reduz o saldo do mês;
   - aplicação, transferência e ajuste.
 - **Saldo do período:** receitas − despesas − pagamentos de dívidas.
-- **Patrimônio líquido:** contas (inclusive VA/VR) + investimentos − saldo devedor das dívidas − cartões a pagar. Os cartões a pagar são as parcelas de compras feitas até a data menos os pagamentos de fatura feitos até a data.
+- **Patrimônio líquido:** contas (inclusive VA/VR) + investimentos − saldo devedor das dívidas − cartões a pagar. Os cartões a pagar são as parcelas de compras feitas até a data menos os estornos e os pagamentos de fatura até a data.
 - **Mês financeiro:** `financialPeriod(mes, primeiroDia)` em `shared/date.ts`. É usado no histórico, nas categorias, no planejamento, no Dashboard e nos relatórios.
 
 ### Cartões (`shared/cards.ts`)
@@ -106,7 +108,7 @@ Implementadas em `repositories/movementsRepo.ts` (`summary`), `categoriesRepo.sp
 
 ## Planilha Excel (v1.1)
 
-Única saída e entrada de dados em arquivo, sempre num `.xlsx` que o usuário escolhe num diálogo nativo. Código em `src/main/spreadsheet` e `services/spreadsheetService.ts`.
+Única saída de dados em arquivo (e uma das entradas, com os arquivos do banco), sempre num `.xlsx` que o usuário escolhe num diálogo nativo. Código em `src/main/spreadsheet` e `services/spreadsheetService.ts`.
 
 - **Layout único:** `spreadsheet/layout.ts` define abas, colunas, tipos, listas e exemplos. O modelo, a exportação e a importação leem dele.
 - **Modelo e exportação** (`workbook.ts`): aba "Comece aqui", abas de dados com cabeçalho congelado, `*` nas obrigatórias, notas, validação de dados (listas fixas numa aba oculta "Listas" e listas que apontam para os nomes de outras abas), formatos R$ e dd/mm/aaaa. A exportação acrescenta a aba "Resumo" (protegida, ignorada na importação). A planilha exportada **não é criptografada**; o manual e a tela avisam.
@@ -131,6 +133,40 @@ spreadsheet:import   → { token, includeDuplicates, onlyValid }  (nunca dados o
 - Até 50.000 linhas de dados. Fórmulas nunca são calculadas: usa-se só o valor em cache; fórmula sem valor vira erro da linha.
 - O tamanho do arquivo é conferido antes de ler. O caminho escolhido fica no processo principal; a interface recebe só o nome.
 - Um diálogo de arquivo por vez.
+
+## Extrato e fatura do banco (v1.2)
+
+Entrada de arquivos do banco escolhidos num diálogo nativo. Tudo é lido localmente, com regras fixas. Código em `src/main/statements`, `services/statementService.ts` e `renderer/src/features/importar`.
+
+- **Um leitor por banco** (`statements/readers`): cada `StatementReader` reconhece o arquivo pelo **conteúdo** e devolve um `ParsedStatement` comum. Hoje: `nubankCartao` (OFX e CSV) e `itauConta` (PDF). Para outro banco, crie um leitor e registre em `readers/index.ts`; nada mais precisa saber qual é o banco.
+- **PDF** (`pdfWindow.ts`, `pdf.html`): o pdf.js roda numa janela oculta isolada (sandbox, sem preload, sem Node, sem IPC), com limite de 30 s. O principal recebe só textos com posição e valida com zod.
+- **Limites** (`limits.ts`): 20 MB, 20.000 linhas, 50 colunas de CSV.
+
+### Fluxo (IPC)
+
+```
+statements:open     → diálogo "Abrir" no main → lê e reconhece o arquivo (statements:unlock se o PDF tem senha)
+statements:analyze  → { accountId | cardId, invoiceMonth? } → prévia e token (uso único, 3 h). Não grava nada.
+statements:import   → { token, linhas escolhidas }  (nunca valores, datas ou caminho)
+statements:cancel, statements:batches, statements:undo, categoryRules:list | update | delete
+```
+
+- Arquivo e senha ficam só na memória do processo principal (`session.ts`).
+- O `import` recusa o token se o banco mudou depois da análise. Se uma escolha for inválida, a análise continua valendo para o usuário corrigir.
+- **Conferência** (`StatementCheck`): `confere`, `sem_total` ou `nao_confere`. O último exige `acceptMismatch`.
+- **Arredondamento do banco** (`BANK_ROUNDING_CENTS`): 1 centavo de diferença é aceito na conferência e no pagamento de fatura vindo do extrato ou da planilha. Esse centavo não vira crédito na fatura seguinte. O pagamento digitado na tela não tem essa folga.
+- **Parcelas:** reconhecidas pelo identificador do banco (o Nubank repete o mesmo FITID em todas as parcelas). Diferença de centavos nas parcelas 2+ vira `ajustar_parcela`.
+- **Mês da fatura do Nubank:** o OFX não diz; é calculado pelo dia de fechamento do cartão, e o usuário pode trocar.
+- **Desfazer:** `import_items` guarda o que cada lote criou e a situação anterior do que foi alterado.
+- **Categorias:** regra aprendida (`category_rules`) → lista fixa de palavras (`merchants.ts`) → sem sugestão.
+
+### Estornos (`invoice_credits`)
+
+Diminuem o total da fatura e a despesa da categoria no mês do vencimento; nunca são receita. O crédito que sobra passa para a fatura seguinte (`withTotals` em `cardsRepo.ts`).
+
+### Script de disfarce
+
+`scripts/disfarcar` troca nomes, datas e valores de um arquivo do banco por dados inventados, mantendo o formato, para estudar um leitor novo sem ver dados reais. **Arquivos do banco, reais ou disfarçados, nunca vão para o Git** (`.gitignore`); os testes usam só dados inventados.
 
 ## Perfil (v1.1)
 
@@ -228,4 +264,7 @@ O instalador não é assinado. O Windows SmartScreen mostra um aviso na primeira
 | `ipc` | Lista branca, remetente e validação de entrada em todos os canais; canais de planilha e perfil com diálogos falsos |
 | `spreadsheet`, `spreadsheet-import` | Modelo, exportação, ida e volta, cada tipo de registro, erros por linha, duplicados, transação total, arquivos maliciosos |
 | `profile` | Tipo de imagem pelo conteúdo, limites, troca e remoção da foto |
+| `statement-files`, `readers` | Leitura segura de OFX, CSV e PDF; leitores do Nubank e do Itaú com arquivos inventados |
+| `statement-import`, `import-choices` | Prévia, parcelas, duplicados, pagamentos, desfazer, escolhas da tela |
+| `invoice-credits`, `merchants`, `disfarcar` | Estornos, nomes de lojas e categorias, script de disfarce |
 | `card-paid-before` | Parcelas já pagas antes do app, migração a partir da 1.0 |
