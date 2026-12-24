@@ -1,3 +1,4 @@
+import { BANK_ROUNDING_CENTS } from '@shared/cards'
 import type { Db } from '../db/connection'
 import type { InvoiceCreditView, InvoiceItem, InvoicePaymentView } from '@shared/schemas/cards'
 
@@ -95,8 +96,9 @@ export function withTotals(rows: RawInvoice[]): InvoiceRow[] {
     const net = r.purchases_cents - r.credits_cents
     const total = Math.max(0, net - carry)
     const carried = Math.min(carry, Math.max(0, net))
-    // Só sobra crédito por causa de estorno: sem estorno, pagamento nunca passa do total.
-    carry = Math.max(0, carry - net) + Math.max(0, r.paid_cents - total)
+    // Só sobra crédito por causa de estorno. O centavo que o banco arredondou não é crédito.
+    const over = Math.max(0, r.paid_cents - total)
+    carry = Math.max(0, carry - net) + (over <= BANK_ROUNDING_CENTS ? 0 : over)
     return { ...r, total_cents: total, carried_cents: carried }
   })
 }

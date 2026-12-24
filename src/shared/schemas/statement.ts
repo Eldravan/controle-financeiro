@@ -47,7 +47,11 @@ export type RowStatus = 'novo' | 'possivel_repetido' | 'ja_importado' | 'parcela
 
 /** Conferência do que foi lido com o que está impresso no arquivo. */
 export type StatementCheck =
-  | { status: 'confere' }
+  | {
+      status: 'confere'
+      /** Centavo que o banco arredondou, se houver. */
+      roundingCents?: number
+    }
   /** O arquivo não traz o total: o usuário digita. */
   | { status: 'sem_total' }
   | { status: 'nao_confere'; expectedCents: number; readCents: number }

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { ZodError } from 'zod'
-import { invoiceDates } from '@shared/cards'
+import { BANK_ROUNDING_CENTS, invoiceDates } from '@shared/cards'
 import { addDays, addMonths, formatDateBR, formatMonthLabel, monthKeyOf } from '@shared/date'
 import { DomainError } from '@shared/errors'
 import { formatBRL } from '@shared/money'
@@ -679,11 +679,12 @@ export class StatementService {
   /** Fatura que este pagamento quita: valor exato; depois, a que vence primeiro; por fim, a vencida mais recente. */
   private takeInvoice(invoices: Array<{ id: number; dueDate: string; remainingCents: number }>, line: StatementLine) {
     const amount = -line.amountCents
+    const exact = (i: { remainingCents: number }): number => Number(Math.abs(i.remainingCents - amount) <= BANK_ROUNDING_CENTS)
     const near = invoices
-      .filter((i) => i.remainingCents >= amount && daysBetween(i.dueDate, line.date) <= INVOICE_DAYS)
+      .filter((i) => i.remainingCents > 0 && i.remainingCents + BANK_ROUNDING_CENTS >= amount && daysBetween(i.dueDate, line.date) <= INVOICE_DAYS)
       .sort(
         (a, b) =>
-          Number(b.remainingCents === amount) - Number(a.remainingCents === amount) ||
+          exact(b) - exact(a) ||
           Number(a.dueDate < line.date) - Number(b.dueDate < line.date) ||
           daysBetween(a.dueDate, line.date) - daysBetween(b.dueDate, line.date)
       )[0]
@@ -711,7 +712,7 @@ export class StatementService {
     }
 
     const { check, linesCents, target } = pending.analysis
-    const checked = check.status === 'confere' || (target === 'cartao' && data.typedTotalCents === linesCents)
+    const checked = check.status === 'confere' || (target === 'cartao' && data.typedTotalCents != null && Math.abs(data.typedTotalCents - linesCents) <= BANK_ROUNDING_CENTS)
     if (!checked && !data.acceptMismatch) {
       // A prévia continua valendo: falta só o usuário confirmar.
       this.pending = pending
@@ -845,7 +846,7 @@ export class StatementService {
       }
       case 'pagamento_fatura': {
         if (choice.invoiceId == null) throw new DomainError('Escolha a fatura que foi paga.')
-        const id = this.svc.cards.payInvoice({ invoiceId: choice.invoiceId, accountId: analysis.accountId!, amountCents, date: line.date })
+        const id = this.svc.cards.payInvoice({ invoiceId: choice.invoiceId, accountId: analysis.accountId!, amountCents, date: line.date }, true)
         return { type: 'pagamento_fatura', id }
       }
       case 'investimento': {

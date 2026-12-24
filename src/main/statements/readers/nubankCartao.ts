@@ -8,6 +8,7 @@
  *    e o IOF dela também. O identificador sozinho não diz que a linha é repetida.
  *  - CSV: date,title,amount, com gasto positivo. Não traz período nem total.
  */
+import { BANK_ROUNDING_CENTS } from '@shared/cards'
 import { DomainError } from '@shared/errors'
 import type { StatementDocument } from '../document'
 import type { OfxStatement } from '../ofx'
@@ -95,7 +96,7 @@ function toLine(id: string, date: string, description: string, amountCents: numb
 /**
  * Confere com o saldo do arquivo. Conforme os pagamentos feitos antes do
  * fechamento, ele pode ser o total da fatura ou o que faltava pagar: vale
- * qualquer uma das contas, desde que bata no centavo.
+ * qualquer uma das contas. O banco arredonda o total, então 1 centavo é aceito.
  */
 function checkTotal(lines: StatementLine[], st: OfxStatement): StatementCheck {
   if (!st.balance) return { status: 'sem_total' }
@@ -104,6 +105,9 @@ function checkTotal(lines: StatementLine[], st: OfxStatement): StatementCheck {
   const purchases = sum(lines.filter((l) => l.hint !== 'pagamento_recebido'))
   // O que foi pago no primeiro dia costuma ser a fatura anterior.
   const paidDuring = sum(lines.filter((l) => l.hint === 'pagamento_recebido' && l.date !== st.start))
-  const matches = [purchases, purchases + paidDuring, sum(lines)].some((v) => Math.abs(v) === expected)
-  return matches ? { status: 'confere' } : { status: 'nao_confere', expectedCents: expected, readCents: purchases }
+  const difference = Math.min(...[purchases, purchases + paidDuring, sum(lines)].map((v) => Math.abs(Math.abs(v) - expected)))
+  if (difference === 0) return { status: 'confere' }
+  return difference <= BANK_ROUNDING_CENTS
+    ? { status: 'confere', roundingCents: difference }
+    : { status: 'nao_confere', expectedCents: expected, readCents: purchases }
 }

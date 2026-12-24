@@ -52,7 +52,8 @@ describe('Nubank: fatura em OFX', () => {
   it('confere também quando o saldo já desconta o que foi pago antes de fechar', async () => {
     const early: T[] = [...FATURA, ['20261125', '230.43', 'Pagamento recebido', 'pg2']]
     expect((await load(ofx(early, { balance: '0.00' }))).check).toEqual({ status: 'confere' })
-    expect((await load(ofx(FATURA, { balance: '-230.44' }))).check).toEqual({ status: 'nao_confere', expectedCents: 23_044, readCents: 23_043 })
+    expect((await load(ofx(FATURA, { balance: '-230.44' }))).check).toEqual({ status: 'confere', roundingCents: 1 })
+    expect((await load(ofx(FATURA, { balance: '-230.45' }))).check).toEqual({ status: 'nao_confere', expectedCents: 23_045, readCents: 23_043 })
     expect((await load(ofx(FATURA))).check).toEqual({ status: 'sem_total' })
   })
 
@@ -253,6 +254,31 @@ describe('Itaú: extrato em PDF', () => {
     expect(s.cards.listInvoices(card.id)[0]).toMatchObject({ remainingCents: 0 })
     expect(s.movements.summary({ start: '2026-12-01', end: '2026-12-31' }).expenseCents).toBe(23_043 + 2_000)
     expect(analyze().rows.every((r) => r.status === 'ja_importado')).toBe(true)
+  })
+
+  it('o centavo que o banco arredonda não trava o pagamento nem passa para a fatura seguinte', async () => {
+    const { s, conta, card } = ready()
+    for (const date of ['2026-11-20', '2026-12-05'])
+      s.cards.createPurchase({ cardId: card.id, description: 'X', totalCents: 30_000, categoryId: s.categoryId('Outros'), purchaseDate: date, installmentCount: 1 })
+    const [dec, jan] = s.cards.listInvoices(card.id)
+    // Dois pagamentos da mesma fatura, somando 1 centavo a mais.
+    const st = await load(
+      itau([
+        ['09/12/2026', '199,99'],
+        ['09/12/2026', 'PIX ENVIADO', 'NU PAGAMENTOS S/A', '-50,01'],
+        ['05/12/2026', 'PIX ENVIADO', 'NU PAGAMENTOS S/A', '-250,00'],
+        ['30/11/2026', '500,00']
+      ])
+    )
+    const a = s.statements.analyze(st, 'e', { accountId: conta.id })
+    expect(a.rows.map((r) => [r.status, r.invoiceId])).toEqual([['novo', dec!.id], ['novo', dec!.id]])
+    s.statements.import({ token: a.token, rows: a.rows.map((r) => ({ id: r.id, type: 'pagamento_fatura' as const, invoiceId: r.invoiceId })) })
+    expect(s.cards.listInvoices(card.id)).toEqual([
+      expect.objectContaining({ paidCents: 30_001, remainingCents: 0 }),
+      expect.objectContaining({ totalCents: 30_000, carriedCents: 0, remainingCents: 30_000 })
+    ])
+    expect(s.patrimony.current().cardsCents).toBe(30_000)
+    expect(() => s.cards.payInvoice({ invoiceId: jan!.id, accountId: conta.id, amountCents: 30_002, date: '2026-12-09' })).toThrow(/maior que o restante/)
   })
 
   it('dois pagamentos vão para as faturas certas, mesmo com o extrato do mais novo para o mais velho', async () => {

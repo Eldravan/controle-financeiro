@@ -1,7 +1,7 @@
 import { DomainError } from '@shared/errors'
 import { addMonths, formatDateBR, formatMonthLabel, monthKeyOf } from '@shared/date'
 import { formatBRL } from '@shared/money'
-import { installmentPlan, invoiceDates, invoiceMonthForPurchase } from '@shared/cards'
+import { BANK_ROUNDING_CENTS, installmentPlan, invoiceDates, invoiceMonthForPurchase } from '@shared/cards'
 import {
   cardInputSchema,
   invoiceCreditSchema,
@@ -285,12 +285,13 @@ export class CardService {
     })
   }
 
-  payInvoice(input: InvoicePaymentInput): number {
+  /** fromBank: pagamento que veio do extrato (ou da planilha exportada) e pode ter o centavo arredondado pelo banco. */
+  payInvoice(input: InvoicePaymentInput, fromBank = false): number {
     const data = invoicePaymentSchema.parse(input)
     const inv = this.requireInvoice(data.invoiceId)
     const remaining = inv.total_cents - inv.paid_cents
     if (remaining <= 0) throw new DomainError('Esta fatura já está paga.')
-    if (data.amountCents > remaining) {
+    if (data.amountCents > remaining + (fromBank ? BANK_ROUNDING_CENTS : 0)) {
       throw new DomainError(`O valor informado é maior que o restante da fatura (${formatBRL(remaining)}).`)
     }
     const account = requireAccount(this.accounts, data.accountId)

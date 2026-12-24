@@ -1,3 +1,4 @@
+import { BANK_ROUNDING_CENTS } from '@shared/cards'
 import { addMonths, clampDay, daysInMonth, monthKeyOf, parseMonthKey } from '@shared/date'
 import type { Patrimony, PatrimonyPoint } from '@shared/schemas/investments'
 import type { Db } from '../db/connection'
@@ -96,10 +97,16 @@ export class PatrimonyService {
                       WHERE i.card_id = c.id AND k.date <= ?), 0)
          - COALESCE((SELECT SUM(ip.amount_cents) FROM invoice_payments ip
                        JOIN invoices i ON i.id = ip.invoice_id
-                      WHERE i.card_id = c.id AND ip.date <= ?), 0) AS open
+                      WHERE i.card_id = c.id AND ip.date <= ?), 0)
+         -- Centavo que o banco arredondou no pagamento: não abate as outras faturas.
+         + (SELECT COUNT(*) FROM invoices i
+             WHERE i.card_id = c.id
+               AND COALESCE((SELECT SUM(amount_cents) FROM invoice_payments WHERE invoice_id = i.id AND date <= ?), 0)
+                 - COALESCE((SELECT SUM(amount_cents) FROM installments WHERE invoice_id = i.id), 0)
+                 + COALESCE((SELECT SUM(amount_cents) FROM invoice_credits WHERE invoice_id = i.id), 0) = ${BANK_ROUNDING_CENTS}) AS open
            FROM credit_cards c`
       )
-      .all(date, date, date) as Array<{ open: number }>
+      .all(date, date, date, date) as Array<{ open: number }>
     return rows.reduce((s, r) => s + Math.max(0, r.open), 0)
   }
 }

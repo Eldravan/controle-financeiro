@@ -595,7 +595,7 @@ export class Importer {
             return
           }
           const ok = this.attempt('pagamentosFatura', r.row, { amountCents: 'valor', date: 'data' }, () =>
-            this.svc.cards.payInvoice({ invoiceId: inv.id, accountId, amountCents: amount, date })
+            this.svc.cards.payInvoice({ invoiceId: inv.id, accountId, amountCents: amount, date }, true)
           )
           if (ok != null) this.created('pagamentosFatura')
         }

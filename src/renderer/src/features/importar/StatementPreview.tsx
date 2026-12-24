@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { AlertTriangle, CheckCircle2, ChevronLeft, Info, Loader2, Upload } from 'lucide-react'
+import { BANK_ROUNDING_CENTS } from '@shared/cards'
 import { addMonths, formatDateBR, formatMonthLabel } from '@shared/date'
 import type { CategoryView } from '@shared/schemas/finance'
 import type { RowStatus, RowType, StatementAnalysis, StatementRow } from '@shared/schemas/statement'
@@ -96,7 +97,7 @@ export function StatementPreview({ analysis, onClose, onBack, onMonth, onDone }:
 
   const included = analysis.rows.filter((r) => choices.get(r.id)?.include)
   const incomplete = included.filter((r) => !isComplete(choices.get(r.id)!)).length
-  const typedOk = isCard && typedTotal > 0 && typedTotal === analysis.linesCents
+  const typedOk = isCard && typedTotal > 0 && Math.abs(typedTotal - analysis.linesCents) <= BANK_ROUNDING_CENTS
   const checked = analysis.check.status === 'confere' || typedOk
   const allowed = included.length > 0 && incomplete === 0 && (checked || accept) && !!lists.data && !busy
 
@@ -311,7 +312,9 @@ function CheckNotice({ analysis, typedOk }: { analysis: StatementAnalysis; typed
   if (check.status === 'confere') {
     return (
       <Notice tone="ok">
-        {target === 'cartao' ? 'Conferência certa: a soma bate com o total do banco.' : 'Conferência certa: os lançamentos batem com os saldos do banco.'}
+        {target === 'cartao'
+          ? `Conferência certa: a soma bate com o total do banco${check.roundingCents ? ` (${money(check.roundingCents)} de arredondamento do banco)` : ''}.`
+          : 'Conferência certa: os lançamentos batem com os saldos do banco.'}
       </Notice>
     )
   }

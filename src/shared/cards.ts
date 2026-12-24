@@ -10,6 +10,12 @@
 import { addMonths, clampDay, monthKeyOf, parseMonthKey, type IsoDate, type MonthKey } from './date'
 import { splitInstallments } from './money'
 
+/**
+ * O banco arredonda o total da fatura por conta própria: ele pode cobrar 1 centavo
+ * a mais ou a menos do que a soma das compras. Mais que isso é erro de verdade.
+ */
+export const BANK_ROUNDING_CENTS = 1
+
 export function invoiceDates(reference: MonthKey, closingDay: number, dueDay: number): { closingDate: IsoDate; dueDate: IsoDate } {
   const { year, month } = parseMonthKey(reference)
   const dueDate = clampDay(year, month, dueDay)
