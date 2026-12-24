@@ -239,6 +239,10 @@ export function registerIpcHandlers(services: Services, hooks: IpcHooks = {}): v
     statement.clear()
     return result
   })
+  handle('data:clearValues', noInput, () => {
+    statement.clear()
+    s.data.clearValues()
+  })
   handle('statements:cancel', noInput, () => statement.clear())
   handle('statements:batches', noInput, () => s.statements.listBatches())
   handle('statements:undo', idInputSchema, ({ id }) => s.statements.undo(id))

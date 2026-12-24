@@ -175,6 +175,10 @@ Diminuem o total da fatura e a despesa da categoria no mês do vencimento; nunca
 - A redução para até 256×256 usa `nativeImage` no processo principal e grava PNG. O `nativeImage` não lê WebP: o WebP é decodificado antes numa janela oculta isolada (sandbox, sem preload, sem Node, sem IPC), que devolve um PNG.
 - O resultado é conferido de novo (PNG, ≤ 256×256) antes de gravar. O caminho do arquivo original nunca é guardado.
 
+## Limpar valores (v1.2)
+
+`data:clearValues` (`services/dataService.ts`) apaga as tabelas de `CLEARED_TABLES` numa transação e depois roda `VACUUM`, para o conteúdo apagado sair do arquivo. Ficam `categories`, `category_rules`, `settings` e `profile`. Tabela nova precisa entrar na lista de apagar ou na de manter: um teste (`clear-data`) cobra isso.
+
 ## Segurança
 
 Requisito do projeto: nenhum dado sai do computador.

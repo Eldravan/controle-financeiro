@@ -170,6 +170,7 @@ Passe o mouse sobre as barras para ver os valores. Cada gráfico tem **Ver em ta
 - **Planilha Excel:** baixar o modelo, importar e exportar (veja o próximo capítulo).
 - **Extrato e fatura do banco:** importar, desfazer uma importação e ver as categorias aprendidas (veja o capítulo 15).
 - **Privacidade e dados:** mostra onde fica o banco de dados e a versão do app.
+- **Limpar valores** (em Privacidade e dados): apaga contas, cartões, lançamentos, faturas, dívidas, investimentos e planejamentos, para começar do zero. O app pede confirmação antes. As categorias, o perfil e as configurações continuam. **Não dá para desfazer:** se quiser guardar uma cópia, exporte a planilha antes.
 
 ## 14. Planilha Excel
 
@@ -312,6 +313,10 @@ O app não faz backup sozinho. Você pode guardar uma cópia do `financas.db` (c
 ### Desinstalar apaga meus dados?
 
 Não. O arquivo de dados continua na pasta acima. Se você reinstalar, os dados voltam a aparecer.
+
+### Atualizar o app apaga minhas categorias ou lançamentos?
+
+Não. Tudo fica no arquivo de dados, que a atualização mantém.
 
 ### O app precisa de internet?
 

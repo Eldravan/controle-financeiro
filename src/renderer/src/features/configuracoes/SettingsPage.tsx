@@ -8,6 +8,7 @@ import { useSettings } from '@renderer/app/SettingsContext'
 import { call } from '@renderer/lib/api'
 import { Card, CardHeader } from '@renderer/components/ui/Card'
 import { SegmentedControl, SettingRow, Switch, selectClass } from '@renderer/components/ui/Controls'
+import { ClearDataRow } from './ClearDataRow'
 import { SpreadsheetSection } from './SpreadsheetSection'
 import { StatementSection } from './StatementSection'
 import { ProfileSection } from './ProfileSection'
@@ -130,6 +131,9 @@ export function SettingsPage(): ReactNode {
               Versão {info.version} · esquema do banco v{info.schemaVersion}
             </p>
           )}
+        </div>
+        <div className="border-t border-slate-100 dark:border-slate-800">
+          <ClearDataRow />
         </div>
       </Card>
     </div>

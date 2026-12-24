@@ -21,6 +21,7 @@ Quem já usa a 1.0 ou a 1.1 pode instalar a 1.2 por cima (ou abrir o portátil/A
 - **Sem duplicar:** reconhece parcelas, pagamentos de fatura, transferências e linhas já importadas. Dá para desfazer uma importação inteira.
 - **Categorias aprendidas:** o app lembra a categoria que você escolheu para cada loja.
 - **Estornos no cartão:** diminuem a fatura e o gasto da categoria, sem virar receita. Também entram na planilha.
+- **Limpar valores:** em Configurações, apaga tudo o que foi lançado, com confirmação, e mantém as categorias.
 
 ### 1.1.0
 

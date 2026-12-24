@@ -8,6 +8,7 @@ import { MovementsRepo } from '../repositories/movementsRepo'
 import { AccountService } from './accountService'
 import { BenefitService } from './benefitService'
 import { CardService } from './cardService'
+import { DataService } from './dataService'
 import { DebtService } from './debtService'
 import { InvestmentService } from './investmentService'
 import { PatrimonyService } from './patrimonyService'
@@ -38,6 +39,7 @@ export interface Services {
   categoryRules: CategoryRuleService
   statements: StatementService
   profile: ProfileService
+  data: DataService
   movements: {
     list: (filter: MovementFilter) => MovementRow[]
     summary: (filter: MovementFilter) => MovementSummary
@@ -68,6 +70,7 @@ export function createServices(
   return {
     today,
     profile: new ProfileService(db),
+    data: new DataService(db),
     settings,
     accounts,
     categories,

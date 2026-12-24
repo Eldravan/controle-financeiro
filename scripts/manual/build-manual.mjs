@@ -619,7 +619,7 @@ pages.push(
     ${card('sun', C.amber, 'Tema', '<p>Claro, escuro ou o mesmo do sistema.</p>')}
     ${card('eye-off', C.blue, 'Ocultar valores', '<p>Troca os valores por ••••• e a escolha fica salva.</p>')}
     ${card('sliders-horizontal', C.violet, 'Menu lateral recolhido', '<p>Mostra só os ícones no menu, sobrando mais espaço.</p>')}
-    ${card('shield-check', C.green, 'Privacidade e dados', '<p>Mostra onde fica o arquivo de dados e a versão do app.</p>')}
+    ${card('shield-check', C.green, 'Privacidade e dados', '<p>Mostra onde fica o arquivo de dados. O botão <b>Limpar valores</b> apaga tudo o que foi lançado, depois de você confirmar, e mantém as categorias.</p>')}
     ${card('circle-user-round', C.pink, 'Perfil', '<p>Seu nome e uma foto (PNG, JPG ou WebP, até 5 MB) no topo do menu. Sem foto, aparecem as iniciais. Tudo opcional.</p>')}
     ${card('file-spreadsheet', C.green, 'Planilha Excel', '<p>Baixar o modelo, importar e exportar. Tem um capítulo só para ela, logo a seguir.</p>')}
     ${card('landmark', '#0f766e', 'Extrato e fatura do banco', '<p>Importar, desfazer e ver as categorias aprendidas. Veja o capítulo 15.</p>')}
@@ -876,7 +876,7 @@ pages.push(
 // 17. Perguntas frequentes + contracapa
 const faq = [
   ['O app precisa de internet?', 'Não. Ele funciona inteiro sem internet e bloqueia qualquer acesso à rede.'],
-  ['Desinstalar apaga meus dados?', 'Não. O arquivo de dados continua na pasta. Reinstalou? Os dados voltam a aparecer.'],
+  ['Atualizar ou desinstalar apaga meus dados?', 'Não. Lançamentos e categorias ficam no arquivo de dados, que continua na pasta.'],
   ['Posso abrir o app duas vezes?', 'Não: se ele já estiver aberto, a janela que já existe vem para a frente.'],
   ['O saldo do app não bate com o do banco.', 'Confira se há lançamentos pendentes ou faltando. Se a diferença continuar, use <b>Ajustar saldo</b> na conta.'],
   ['O app faz backup?', 'Não sozinho, de propósito: nada sai sem você pedir. Para ter uma cópia, guarde o <b>financas.db</b> (com o app fechado) ou use <b>Exportar</b> na Planilha Excel.'],

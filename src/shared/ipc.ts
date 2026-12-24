@@ -73,6 +73,7 @@ export interface IpcContract {
   'app:info': { input: void; output: AppInfo }
   'settings:get': { input: void; output: Settings }
   'settings:update': { input: SettingsUpdate; output: Settings }
+  'data:clearValues': { input: void; output: void }
 
   'accounts:list': { input: void; output: AccountView[] }
   'accounts:summary': { input: void; output: AccountsSummary }
@@ -192,6 +193,7 @@ export const IPC_CHANNELS = [
   'app:info',
   'settings:get',
   'settings:update',
+  'data:clearValues',
   'accounts:list',
   'accounts:summary',
   'accounts:create',
