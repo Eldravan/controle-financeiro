@@ -26,6 +26,10 @@ const files = {
     if (this.openGate) await this.openGate
     return this.openAnswer
   },
+  statementAnswer: null as { fileName: string; content: Uint8Array } | null,
+  async openStatement(): Promise<{ fileName: string; content: Uint8Array } | null> {
+    return this.statementAnswer
+  },
   imageAnswer: null as Uint8Array | null,
   async openImage(): Promise<Uint8Array | null> {
     return this.imageAnswer
@@ -41,7 +45,8 @@ beforeAll(async () => {
   setSenderGuard((e) => (e as unknown as { trusted: boolean }).trusted)
   registerIpcHandlers(createServices(createTestDb(), { version: 'test', databasePath: ':memory:' }, () => '2026-12-11'), {
     files,
-    processPhoto: async () => pngHeader(200, 100)
+    processPhoto: async () => pngHeader(200, 100),
+    readPdf: async (_bytes, password) => ({ ok: false, reason: password === null ? 'pede_senha' : password === 'certa' ? 'sem_texto' : 'senha_errada' })
   })
 })
 
@@ -176,5 +181,50 @@ describe('Canais do perfil', () => {
   it('arquivo que não é imagem vira mensagem em português', async () => {
     files.imageAnswer = new TextEncoder().encode('não sou uma imagem, só pareço com uma')
     expect(await call('profile:choosePhoto')).toEqual({ ok: false, error: 'Este arquivo não é uma imagem PNG, JPG ou WebP válida.' })
+  })
+})
+
+describe('Canais do extrato e da fatura', () => {
+  const call = async (channel: string, input?: unknown): Promise<IpcResult<unknown>> => handlers.get(channel)!(trusted, input)
+  const file = (text: string) => ({ fileName: 'arquivo.bin', content: new TextEncoder().encode(text) })
+
+  it('abre, analisa, importa, aprende a categoria e desfaz', async () => {
+    files.statementAnswer = null
+    expect(await call('statements:open')).toEqual({ ok: true, data: null })
+    expect(await call('statements:analyze', { cardId: 1 })).toEqual({ ok: false, error: 'Escolha o arquivo de novo.' })
+
+    const card = (await call('cards:create', { name: 'Teste', limitCents: 100_000, closingDay: 3, dueDay: 10, color: '#8b5cf6' })) as {
+      data: { id: number }
+    }
+    files.statementAnswer = file('date,title,amount\n2026-11-20,Loja Inventada - Parcela 1/2,10.00')
+    expect(await call('statements:open')).toMatchObject({ ok: true, data: { step: 'destino', target: 'cartao', closingDate: null, lineCount: 1 } })
+    expect(await call('statements:analyze', { cardId: card.data.id })).toMatchObject({ ok: false, error: expect.stringMatching(/mês/) })
+    const a = (await call('statements:analyze', { cardId: card.data.id, invoiceMonth: '2026-12' })) as {
+      data: { token: string; rows: Array<{ id: string }> }
+    }
+    const categories = (await call('categories:list')) as { data: Array<{ id: number; kind: string; name: string }> }
+    const [first, second] = categories.data.filter((c) => c.kind === 'despesa')
+    const input = { token: a.data.token, typedTotalCents: 1_000, rows: [{ id: a.data.rows[0]!.id, type: 'compra', categoryId: first!.id }] }
+    // Valor ou data vindos da interface são recusados.
+    expect((await call('statements:import', { ...input, rows: [{ ...input.rows[0], amountCents: 1 }] })).ok).toBe(false)
+    const done = (await call('statements:import', input)) as { data: { batchId: number; created: number } }
+    expect(done.data.created).toBe(1)
+    expect((await call('statements:import', input)).ok).toBe(false)
+    expect((await call('statements:analyze', { cardId: card.data.id, invoiceMonth: '2026-12' })).ok).toBe(false)
+
+    const rules = (await call('categoryRules:list')) as { data: Array<{ id: number; label: string; categoryId: number }> }
+    expect(rules.data).toEqual([expect.objectContaining({ label: 'Loja Inventada', categoryId: first!.id })])
+    expect(await call('categoryRules:update', { id: rules.data[0]!.id, categoryId: second!.id })).toMatchObject({ ok: true })
+    expect(await call('categoryRules:delete', { id: rules.data[0]!.id })).toMatchObject({ ok: true })
+    expect(await call('statements:undo', { id: done.data.batchId })).toEqual({ ok: true, data: { removed: 1 } })
+    expect(await call('statements:batches')).toEqual({ ok: true, data: [] })
+  })
+
+  it('PDF com senha: pede, avisa quando está errada e descarta o arquivo no fim', async () => {
+    files.statementAnswer = file('%PDF-1.7 inventado')
+    expect(await call('statements:open')).toEqual({ ok: true, data: { step: 'senha', fileName: 'arquivo.bin', wrong: false } })
+    expect(await call('statements:unlock', { password: 'errada' })).toEqual({ ok: true, data: { step: 'senha', fileName: 'arquivo.bin', wrong: true } })
+    expect(await call('statements:unlock', { password: 'certa' })).toMatchObject({ ok: false, error: expect.stringMatching(/imagem/) })
+    expect(await call('statements:unlock', { password: 'certa' })).toEqual({ ok: false, error: 'Escolha o arquivo de novo.' })
   })
 })

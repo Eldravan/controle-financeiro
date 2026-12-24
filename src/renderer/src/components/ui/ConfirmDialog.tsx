@@ -7,6 +7,8 @@ interface ConfirmOptions {
   message: ReactNode
   confirmLabel?: string
   danger?: boolean
+  /** O diálogo abre com "Cancelar" selecionado: um Enter sem querer não confirma. */
+  focusCancel?: boolean
 }
 
 type ConfirmFn = (options: ConfirmOptions) => Promise<boolean>
@@ -41,10 +43,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }): ReactNod
         width="max-w-md"
         footer={
           <>
-            <Button variant="secondary" onClick={() => close(false)}>
+            <Button variant="secondary" onClick={() => close(false)} data-autofocus={options?.focusCancel ? true : undefined}>
               Cancelar
             </Button>
-            <Button variant={options?.danger ? 'danger' : 'primary'} onClick={() => close(true)} data-autofocus>
+            <Button variant={options?.danger ? 'danger' : 'primary'} onClick={() => close(true)} data-autofocus={options?.focusCancel ? undefined : true}>
               {options?.confirmLabel ?? 'Confirmar'}
             </Button>
           </>

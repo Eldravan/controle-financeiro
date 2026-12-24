@@ -257,6 +257,20 @@ export type MovementRow =
       card: CardRef
     }
   | {
+      /** Estorno na fatura do cartão, datado pelo vencimento dela. Diminui a despesa. */
+      source: 'estorno_cartao'
+      id: number
+      kind: 'estorno_cartao'
+      description: string
+      amountCents: number
+      date: string
+      creditDate: string
+      invoiceMonth: string
+      notes: string | null
+      category: { id: number; name: string; color: string; icon: string }
+      card: CardRef
+    }
+  | {
       source: 'pagamento_fatura'
       id: number
       kind: 'pagamento_fatura'

@@ -7,13 +7,21 @@ Gerenciador financeiro pessoal para desktop, 100% offline. Os dados ficam soment
 
 ## Instalação
 
-- **Windows (instalador):** `dist\Controle-Financeiro-Setup-1.1.0.exe` (instala só para o seu usuário, sem pedir administrador). Desinstalar não apaga os dados.
-- **Windows (portátil):** `dist\Controle-Financeiro-Portatil-1.1.0.exe` abre direto, sem instalar.
-- **Linux (Mint, Ubuntu etc.):** `dist/Controle-Financeiro-1.1.0-x86_64.AppImage`. No Linux, marque como executável (botão direito → Propriedades → Permissões → "Permitir executar como programa", ou `chmod +x`) e dê dois cliques. Os dados ficam em `~/.config/Controle Financeiro/financas.db`.
+- **Windows (instalador):** `dist\Controle-Financeiro-Setup-1.2.0.exe` (instala só para o seu usuário, sem pedir administrador). Desinstalar não apaga os dados.
+- **Windows (portátil):** `dist\Controle-Financeiro-Portatil-1.2.0.exe` abre direto, sem instalar.
+- **Linux (Mint, Ubuntu etc.):** `dist/Controle-Financeiro-1.2.0-x86_64.AppImage`. No Linux, marque como executável (botão direito → Propriedades → Permissões → "Permitir executar como programa", ou `chmod +x`) e dê dois cliques. Os dados ficam em `~/.config/Controle Financeiro/financas.db`.
 
-Quem já usa a 1.0 pode instalar a 1.1 por cima (ou abrir o portátil/AppImage novo): o mesmo `financas.db` é usado e atualizado automaticamente, sem perder nada.
+Quem já usa a 1.0 ou a 1.1 pode instalar a 1.2 por cima (ou abrir o portátil/AppImage novo): o mesmo `financas.db` é usado e atualizado automaticamente, sem perder nada.
 
 ## Novidades
+
+### 1.2.0
+
+- **Extrato e fatura do banco:** o app lê a fatura do cartão Nubank (OFX ou CSV) e o extrato da conta do Itaú (PDF), no próprio computador, sem internet e sem inteligência artificial. Mostra uma prévia, confere a soma com o banco e só grava depois do seu ok.
+- **Sem duplicar:** reconhece parcelas, pagamentos de fatura, transferências e linhas já importadas. Dá para desfazer uma importação inteira.
+- **Categorias aprendidas:** o app lembra a categoria que você escolheu para cada loja.
+- **Estornos no cartão:** diminuem a fatura e o gasto da categoria, sem virar receita. Também entram na planilha.
+- **Limpar valores:** em Configurações, apaga tudo o que foi lançado, com confirmação, e mantém as categorias.
 
 ### 1.1.0
 

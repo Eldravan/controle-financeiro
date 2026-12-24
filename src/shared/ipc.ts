@@ -25,6 +25,7 @@ import type {
   CardInput,
   CardView,
   InvoiceDetail,
+  InvoiceCreditInput,
   InvoicePaymentInput,
   InvoiceView,
   PurchaseInput,
@@ -49,6 +50,15 @@ import type {
   SpreadsheetImportResult,
   SpreadsheetSaveResult
 } from './schemas/spreadsheet'
+import type {
+  CategoryRuleView,
+  ImportBatchView,
+  StatementAnalysis,
+  StatementImportInput,
+  StatementImportResult,
+  StatementOpened,
+  StatementTarget
+} from './schemas/statement'
 import type { Profile, ProfileNameInput } from './schemas/profile'
 
 export interface AppInfo {
@@ -63,6 +73,7 @@ export interface IpcContract {
   'app:info': { input: void; output: AppInfo }
   'settings:get': { input: void; output: Settings }
   'settings:update': { input: SettingsUpdate; output: Settings }
+  'data:clearValues': { input: void; output: void }
 
   'accounts:list': { input: void; output: AccountView[] }
   'accounts:summary': { input: void; output: AccountsSummary }
@@ -107,6 +118,8 @@ export interface IpcContract {
   'purchases:delete': { input: Id; output: void }
   'invoices:pay': { input: InvoicePaymentInput; output: Id }
   'invoices:deletePayment': { input: Id; output: void }
+  'invoices:createCredit': { input: InvoiceCreditInput; output: number }
+  'invoices:deleteCredit': { input: Id; output: void }
 
   'debts:list': { input: void; output: DebtView[] }
   'debts:summary': { input: void; output: DebtsSummary }
@@ -149,6 +162,21 @@ export interface IpcContract {
   'spreadsheet:import': { input: SpreadsheetImportInput; output: SpreadsheetImportResult }
   'spreadsheet:cancel': { input: void; output: void }
 
+  /** Abre o diálogo e lê o extrato ou a fatura; null se o usuário cancelar. O caminho nunca sai do processo principal. */
+  'statements:open': { input: void; output: StatementOpened | null }
+  /** Senha do PDF: usada uma vez e descartada. */
+  'statements:unlock': { input: { password: string }; output: StatementOpened }
+  /** Compara com o que já está no app. Não grava nada; pode ser repetida com outro destino. */
+  'statements:analyze': { input: StatementTarget; output: StatementAnalysis }
+  /** Só aceita o token da última análise e as escolhas do usuário; valores e datas vêm do processo principal. */
+  'statements:import': { input: StatementImportInput; output: StatementImportResult }
+  'statements:cancel': { input: void; output: void }
+  'statements:batches': { input: void; output: ImportBatchView[] }
+  'statements:undo': { input: Id; output: { removed: number } }
+  'categoryRules:list': { input: void; output: CategoryRuleView[] }
+  'categoryRules:update': { input: Id & { categoryId: number }; output: void }
+  'categoryRules:delete': { input: Id; output: void }
+
   'profile:get': { input: void; output: Profile }
   'profile:setName': { input: ProfileNameInput; output: Profile }
   /** Abre o diálogo de imagem no processo principal; null se o usuário cancelar. */
@@ -165,6 +193,7 @@ export const IPC_CHANNELS = [
   'app:info',
   'settings:get',
   'settings:update',
+  'data:clearValues',
   'accounts:list',
   'accounts:summary',
   'accounts:create',
@@ -202,6 +231,8 @@ export const IPC_CHANNELS = [
   'purchases:delete',
   'invoices:pay',
   'invoices:deletePayment',
+  'invoices:createCredit',
+  'invoices:deleteCredit',
   'debts:list',
   'debts:summary',
   'debts:create',
@@ -235,6 +266,16 @@ export const IPC_CHANNELS = [
   'spreadsheet:analyze',
   'spreadsheet:import',
   'spreadsheet:cancel',
+  'statements:open',
+  'statements:unlock',
+  'statements:analyze',
+  'statements:import',
+  'statements:cancel',
+  'statements:batches',
+  'statements:undo',
+  'categoryRules:list',
+  'categoryRules:update',
+  'categoryRules:delete',
   'profile:get',
   'profile:setName',
   'profile:choosePhoto',

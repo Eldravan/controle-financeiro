@@ -371,7 +371,18 @@ export class SpreadsheetService {
       blank(t.notes)
     ])
 
+    // Compras em que o banco pôs a sobra dos centavos toda na 1ª parcela.
+    const firstOf = new Map(
+      all<{ id: number; first: number }>(
+        `SELECT p.id, f.amount_cents AS first
+           FROM credit_card_purchases p JOIN installments f ON f.purchase_id = p.id AND f.number = 1
+          WHERE p.installment_count > 1
+            AND f.amount_cents - (SELECT MIN(amount_cents) FROM installments WHERE purchase_id = p.id AND number > 1) NOT IN (0, 1)
+            AND (SELECT COUNT(DISTINCT amount_cents) FROM installments WHERE purchase_id = p.id AND number > 1) = 1`
+      ).map((r) => [r.id, r.first])
+    )
     rows.compras = all<{
+      id: number
       card_id: number
       description: string
       total_cents: number
@@ -390,7 +401,8 @@ export class SpreadsheetService {
       p.paid_installments_before > 0 ? p.paid_installments_before : null,
       categoryName.get(p.category_id) ?? null,
       month(p.first_invoice_month),
-      blank(p.notes)
+      blank(p.notes),
+      money(firstOf.get(p.id))
     ])
 
     rows.transferencias = all<{ from_account_id: number; to_account_id: number; amount_cents: number; date: string; description: string | null }>(
@@ -402,6 +414,26 @@ export class SpreadsheetService {
          FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id
         ORDER BY p.date, p.id`
     ).map((p) => [date(p.date), cardNames.get(p.card_id), month(p.reference_month), accountNames.get(p.account_id), money(p.amount_cents)])
+
+    rows.estornos = all<{
+      date: string
+      card_id: number
+      description: string
+      amount_cents: number
+      category_id: number
+      reference_month: string
+      notes: string | null
+    }>(
+      `SELECT k.*, i.card_id, i.reference_month FROM invoice_credits k JOIN invoices i ON i.id = k.invoice_id ORDER BY k.date, k.id`
+    ).map((k) => [
+      date(k.date),
+      cardNames.get(k.card_id),
+      k.description,
+      money(k.amount_cents),
+      categoryName.get(k.category_id) ?? null,
+      month(k.reference_month),
+      blank(k.notes)
+    ])
 
     rows.dividas = debts.map((d) => [
       debtNames.get(d.id),

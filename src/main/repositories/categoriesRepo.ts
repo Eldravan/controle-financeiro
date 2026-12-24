@@ -24,7 +24,8 @@ export interface CategoryRecord {
 const SELECT = `
   SELECT c.*,
          (SELECT COUNT(*) FROM transactions t WHERE t.category_id = c.id)
-       + (SELECT COUNT(*) FROM credit_card_purchases p WHERE p.category_id = c.id) AS usage_count
+       + (SELECT COUNT(*) FROM credit_card_purchases p WHERE p.category_id = c.id)
+       + (SELECT COUNT(*) FROM invoice_credits k WHERE k.category_id = c.id) AS usage_count
     FROM categories c`
 
 const collator = new Intl.Collator('pt-BR', { sensitivity: 'base' })
@@ -100,9 +101,14 @@ export class CategoriesRepo {
              JOIN credit_card_purchases p ON p.id = it.purchase_id
              JOIN invoices i ON i.id = it.invoice_id
             WHERE i.due_date BETWEEN ? AND ?
+           UNION ALL
+           SELECT k.category_id, 0, 0, -k.amount_cents
+             FROM invoice_credits k
+             JOIN invoices i ON i.id = k.invoice_id
+            WHERE i.due_date BETWEEN ? AND ?
          ) GROUP BY category_id`
       )
-      .all(period.start, period.end, period.start, period.end) as Array<{
+      .all(period.start, period.end, period.start, period.end, period.start, period.end) as Array<{
       category_id: number
       conv: number
       benefit: number

@@ -8,14 +8,17 @@ import { MovementsRepo } from '../repositories/movementsRepo'
 import { AccountService } from './accountService'
 import { BenefitService } from './benefitService'
 import { CardService } from './cardService'
+import { DataService } from './dataService'
 import { DebtService } from './debtService'
 import { InvestmentService } from './investmentService'
 import { PatrimonyService } from './patrimonyService'
 import { PlanningService } from './planningService'
 import { ReportService } from './reportService'
+import { CategoryRuleService } from './categoryRuleService'
 import { CategoryService } from './categoryService'
 import { SettingsService } from './settingsService'
 import { SpreadsheetService } from './spreadsheetService'
+import { StatementService } from './statementService'
 import { TransactionService } from './transactionService'
 import { TransferService } from './transferService'
 
@@ -33,7 +36,10 @@ export interface Services {
   planning: PlanningService
   reports: ReportService
   spreadsheet: SpreadsheetService
+  categoryRules: CategoryRuleService
+  statements: StatementService
   profile: ProfileService
+  data: DataService
   movements: {
     list: (filter: MovementFilter) => MovementRow[]
     summary: (filter: MovementFilter) => MovementSummary
@@ -60,9 +66,11 @@ export function createServices(
   const categories = new CategoryService(db)
   const transactions = new TransactionService(db)
   const transfers = new TransferService(db)
+  const categoryRules = new CategoryRuleService(db)
   return {
     today,
     profile: new ProfileService(db),
+    data: new DataService(db),
     settings,
     accounts,
     categories,
@@ -85,6 +93,8 @@ export function createServices(
       debts,
       investments
     }),
+    categoryRules,
+    statements: new StatementService(db, today, { accounts, cards, transactions, transfers, investments, rules: categoryRules }),
     movements: {
       list: (f) => movements.list(movementFilterSchema.parse(f)),
       summary: (f) => movements.summary(movementFilterSchema.parse(f))

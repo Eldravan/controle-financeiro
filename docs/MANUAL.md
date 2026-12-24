@@ -1,6 +1,6 @@
 # Manual de uso — Controle Financeiro
 
-O Controle Financeiro organiza o seu dinheiro no computador, sem internet. Não há conta, login, nuvem nem sincronização: tudo fica guardado em um único arquivo no seu Windows. A partir da versão 1.1, você também pode preencher seus dados numa planilha do Excel e trazer para o app, ou levar tudo do app para uma planilha.
+O Controle Financeiro organiza o seu dinheiro no computador, sem internet. Não há conta, login, nuvem nem sincronização: tudo fica guardado em um único arquivo no seu Windows. A partir da versão 1.1, você também pode preencher seus dados numa planilha do Excel e trazer para o app, ou levar tudo do app para uma planilha. A partir da 1.2, o app também lê a fatura do cartão e o extrato que você baixa do banco.
 
 ## Sumário
 
@@ -18,14 +18,15 @@ O Controle Financeiro organiza o seu dinheiro no computador, sem internet. Não 
 12. [Relatórios](#12-relatórios)
 13. [Configurações](#13-configurações)
 14. [Planilha Excel](#14-planilha-excel)
-15. [Como o app conta o dinheiro](#15-como-o-app-conta-o-dinheiro)
-16. [Perguntas frequentes](#16-perguntas-frequentes)
+15. [Extrato e fatura do banco](#15-extrato-e-fatura-do-banco)
+16. [Como o app conta o dinheiro](#16-como-o-app-conta-o-dinheiro)
+17. [Perguntas frequentes](#17-perguntas-frequentes)
 
 ---
 
 ## 1. Instalação
 
-1. Execute `Controle-Financeiro-Setup-1.1.0.exe`. Se você já usa a versão 1.0, é só instalar por cima: seus dados continuam lá.
+1. Execute `Controle-Financeiro-Setup-1.2.0.exe`. Se você já usa uma versão anterior, é só instalar por cima: seus dados continuam lá.
 2. O Windows pode mostrar o aviso "O Windows protegeu o computador", porque o instalador não tem assinatura digital de uma empresa. Clique em **Mais informações** e depois em **Executar assim mesmo**.
 3. Escolha a pasta de instalação. Não é preciso ser administrador: o app é instalado só para o seu usuário.
 4. Ao final, o app fica disponível no menu Iniciar e na área de trabalho.
@@ -92,6 +93,8 @@ O app já vem com categorias de receita e despesa, e você pode criar, editar e 
 - **Quando conta como despesa:** cada parcela entra como despesa **no mês em que a fatura vence**, e não no dia da compra.
 - **Limite disponível:** desconta tudo o que ainda não foi pago, inclusive parcelas futuras.
 - **Pagar fatura:** escolha a conta de onde sai o dinheiro. O pagamento **não é uma nova despesa**, porque as compras já foram contadas. É possível pagar só uma parte.
+- **Estorno:** quando a loja devolve o dinheiro, use o botão **Estorno**. Ele diminui a fatura e o gasto da categoria, e não conta como receita. Se sobrar crédito, passa para a fatura seguinte.
+- **Importar fatura:** o app lê o arquivo da fatura do Nubank (veja [Extrato e fatura do banco](#15-extrato-e-fatura-do-banco)).
 - Depois de pagar a fatura de uma compra, só a descrição, a categoria e as observações dessa compra podem ser alteradas.
 
 ## 8. Dívidas
@@ -159,12 +162,15 @@ Passe o mouse sobre as barras para ver os valores. Cada gráfico tem **Ver em ta
 
 ## 13. Configurações
 
-- **Perfil (opcional):** seu nome e uma foto (PNG, JPG ou WebP, até 5 MB) aparecem no topo do menu lateral. Sem foto, aparecem as iniciais do nome. Dá para trocar ou remover quando quiser. A foto é reduzida e guardada dentro do banco do app; o arquivo original não é usado depois.- **Tema:** claro, escuro ou o do sistema.
+- **Perfil (opcional):** seu nome e uma foto (PNG, JPG ou WebP, até 5 MB) aparecem no topo do menu lateral. Sem foto, aparecem as iniciais do nome. Dá para trocar ou remover quando quiser. A foto é reduzida e guardada dentro do banco do app; o arquivo original não é usado depois.
+- **Tema:** claro, escuro ou o do sistema.
 - **Primeiro dia do mês financeiro:** útil se você organiza o mês pela data do salário. Por exemplo, com dia 5, "dezembro" vai de 05/12 a 04/01. Vale para o histórico, as categorias, o planejamento, o Dashboard e os relatórios.
 - **Ocultar valores:** troca os valores por ••••• (útil ao compartilhar a tela). A opção fica salva.
 - **Menu lateral recolhido:** mostra só os ícones no menu.
 - **Planilha Excel:** baixar o modelo, importar e exportar (veja o próximo capítulo).
+- **Extrato e fatura do banco:** importar, desfazer uma importação e ver as categorias aprendidas (veja o capítulo 15).
 - **Privacidade e dados:** mostra onde fica o banco de dados e a versão do app.
+- **Limpar valores** (em Privacidade e dados): apaga contas, cartões, lançamentos, faturas, dívidas, investimentos e planejamentos, para começar do zero. O app pede confirmação antes. As categorias, o perfil e as configurações continuam. **Não dá para desfazer:** se quiser guardar uma cópia, exporte a planilha antes.
 
 ## 14. Planilha Excel
 
@@ -174,7 +180,7 @@ Fica em **Configurações → Planilha Excel**. Os arquivos ficam só no seu com
 
 1. Clique em **Baixar modelo** e escolha onde salvar.
 2. Abra o arquivo no Excel (ou LibreOffice). A primeira aba, **Comece aqui**, explica tudo.
-3. Cada aba é um tipo de dado: Contas, Cartões, Categorias, Lançamentos, Compras no cartão, Transferências, Pagamentos de fatura, Dívidas, Pagamentos de dívidas, Investimentos, Movimentações e Valores dos investimentos.
+3. Cada aba é um tipo de dado: Contas, Cartões, Categorias, Lançamentos, Compras no cartão, Transferências, Pagamentos de fatura, Estornos no cartão, Dívidas, Pagamentos de dívidas, Investimentos, Movimentações e Valores dos investimentos.
 4. Colunas com `*` são obrigatórias. Passe o mouse no cabeçalho para ler a explicação de cada coluna.
 5. Onde aparece uma setinha, escolha da **lista suspensa** (tipo de conta, categoria, cartão…).
 6. A linha cinza em itálico é só um **exemplo**: pode apagar ou escrever por cima. Se ficar igual, ela é ignorada.
@@ -205,7 +211,70 @@ Clique em **Exportar** e escolha onde salvar. A planilha tem todos os seus dados
 
 > **Atenção:** a planilha exportada **não é criptografada**. Qualquer pessoa que abrir o arquivo vê seus dados. Guarde em lugar seguro e apague quando não precisar mais.
 
-## 15. Como o app conta o dinheiro
+## 15. Extrato e fatura do banco
+
+Em vez de digitar tudo, você baixa o arquivo do banco e o app lê para você. A leitura é feita **no seu computador, sem internet e sem inteligência artificial**: são regras fixas, uma para cada banco.
+
+| Banco | O que o app lê | Formato |
+|---|---|---|
+| Nubank | Fatura do cartão de crédito | OFX (recomendado) ou CSV |
+| Itaú | Extrato da conta | PDF |
+
+Outros bancos e formatos são recusados com um aviso, sem gravar nada.
+
+### Antes de começar
+
+- Cadastre o **cartão** (com os dias certos de fechamento e vencimento) e a **conta**.
+- Baixe o arquivo pelo app ou site do banco e salve no computador.
+- Importe as faturas **da mais antiga para a mais nova** e, **por último, o extrato da conta**. Assim as parcelas são reconhecidas e os pagamentos encontram a fatura certa.
+
+### Importar
+
+1. Clique em **Importar extrato ou fatura**, em **Cartões de Crédito**, em **Receitas e Despesas** ou em **Configurações → Extrato e fatura do banco**.
+2. Escolha o arquivo. Se o PDF tiver senha, o app pede; ela é usada só para abrir o arquivo e não é guardada.
+3. Confira o cartão ou a conta e clique em **Ver prévia**. **Nada foi gravado ainda.**
+4. Na prévia:
+   - veja o **mês da fatura** (o app calcula pelo dia do fechamento; troque se não for o certo);
+   - veja se aparece **Conferência certa**;
+   - escolha a **categoria** das linhas que ficaram sem. Trocar a categoria de uma loja vale para as outras linhas dela;
+   - desmarque o que não quiser trazer.
+5. Clique em **Importar**. Tudo é gravado de uma vez: se algo der errado, nada é gravado.
+
+### A conferência
+
+O app soma as linhas e compara com o total ou com os saldos que o banco informou.
+
+- **Conferência certa:** bateu. O banco às vezes arredonda 1 centavo; o app aceita e avisa.
+- **Não bateu:** o app mostra a diferença e só importa se você confirmar. Confira antes com o app do banco.
+- **O arquivo não traz o total:** digite o total que aparece no app do banco para conferir.
+
+### O que o app reconhece sozinho
+
+- **Parcelas:** a parcela 2/3 de uma compra já importada não vira compra nova. Se o banco arredondou a parcela de outro jeito, o app corrige os centavos.
+- **Pagamento da fatura do Nubank no extrato:** vem como "Pagar fatura" e quita a fatura. Não conta como despesa de novo.
+- **Transferência entre as suas contas** e **aplicação ou resgate:** não contam como receita nem despesa. Você escolhe a outra conta ou o investimento, que precisam estar cadastrados.
+- **Estornos:** diminuem a fatura e o gasto da categoria. Não são receita.
+- **Linhas repetidas:** importar o mesmo arquivo de novo não duplica nada. Se a fatura ainda estava aberta, importe outra vez depois do fechamento: só as linhas novas entram.
+
+### O que fica de fora
+
+- Linhas do extrato de antes da data do saldo inicial da conta.
+- Pagamento de uma fatura que não está no app.
+- Na fatura, a linha "Pagamento recebido": o pagamento entra pelo extrato da conta ou pelo botão **Pagar fatura**.
+
+A prévia mostra essas linhas e o motivo.
+
+### Categorias aprendidas
+
+Quando você escolhe a categoria de uma loja, o app lembra na próxima importação. Em **Configurações → Extrato e fatura do banco → Categorias aprendidas** dá para trocar ou apagar. Mudar ali não altera o que já foi lançado. Essa lista fica no banco do app e **não vai na planilha exportada**.
+
+### Desfazer
+
+Em **Configurações → Extrato e fatura do banco → Importações feitas**, clique em **Desfazer**. O app apaga só o que aquela importação criou. Se uma fatura importada já foi paga, exclua o pagamento antes.
+
+> **Cuidado com os arquivos do banco:** eles continuam na pasta onde você salvou, com seus dados à mostra. Depois de importar, apague ou guarde em lugar seguro.
+
+## 16. Como o app conta o dinheiro
 
 Para que nada seja contado duas vezes:
 
@@ -214,6 +283,7 @@ Para que nada seja contado duas vezes:
 | Salário, venda, freelance | Sim | — | Sim (quando pago) |
 | Compra paga com conta ou dinheiro | — | Sim | Sim |
 | Compra no cartão de crédito | — | Sim, cada parcela no mês do vencimento da fatura | Não |
+| Estorno no cartão | Não | Diminui a despesa da categoria | Não (diminui a fatura) |
 | Pagamento de fatura | Não | Não | Sim |
 | Transferência entre contas | Não | Não | Sim (sai de uma, entra na outra) |
 | Crédito de VA/VR | Não | — | Sim (na conta do benefício) |
@@ -223,7 +293,7 @@ Para que nada seja contado duas vezes:
 | Ajuste de saldo | Não | Não | Sim |
 | Lançamento pendente | — | — | Não, até ser efetivado |
 
-## 16. Perguntas frequentes
+## 17. Perguntas frequentes
 
 ### Onde ficam os meus dados?
 
@@ -234,7 +304,7 @@ Em um único arquivo: `%APPDATA%\Controle Financeiro\financas.db`. O caminho exa
 Duas formas:
 
 1. **Copiar o banco:** feche o app, copie o arquivo `financas.db` para a mesma pasta no outro computador (com o app instalado e fechado). Leva tudo, inclusive o perfil e a foto.
-2. **Pela planilha:** no computador antigo, **Exportar**; no novo, **Importar planilha** com esse arquivo. Leva todos os lançamentos e cadastros (o perfil não vai na planilha).
+2. **Pela planilha:** no computador antigo, **Exportar**; no novo, **Importar planilha** com esse arquivo. Leva todos os lançamentos e cadastros (o perfil e as categorias aprendidas não vão na planilha).
 
 ### Faço backup como?
 
@@ -243,6 +313,10 @@ O app não faz backup sozinho. Você pode guardar uma cópia do `financas.db` (c
 ### Desinstalar apaga meus dados?
 
 Não. O arquivo de dados continua na pasta acima. Se você reinstalar, os dados voltam a aparecer.
+
+### Atualizar o app apaga minhas categorias ou lançamentos?
+
+Não. Tudo fica no arquivo de dados, que a atualização mantém.
 
 ### O app precisa de internet?
 

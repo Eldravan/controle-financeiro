@@ -19,6 +19,12 @@ docs/manual/
 *.ods
 *.csv
 financas*
+# Extratos e faturas do banco. O único PDF do projeto é o manual.
+*.ofx
+*.qfx
+*.qif
+*.pdf
+!docs/Manual-Controle-Financeiro.pdf
 
 # Prompts e anotações de planejamento: ficam só neste computador.
 docs/proximas-versoes/

@@ -13,6 +13,7 @@ import {
   Plus,
   Receipt,
   Trash2,
+  Undo2,
   Wallet
 } from 'lucide-react'
 import { formatDateBR, formatMonthLabel } from '@shared/date'
@@ -28,7 +29,9 @@ import { Badge, EmptyState, ErrorBox, StatCard, type Tone } from '@renderer/comp
 import { useConfirm } from '@renderer/components/ui/ConfirmDialog'
 import { useToast } from '@renderer/components/ui/Toast'
 import { useMovementModal } from '@renderer/features/lancamentos/MovementModal'
+import { ImportStatementButton } from '@renderer/features/importar/ImportStatement'
 import { CardFormModal } from './CardFormModal'
+import { CreditModal, type CreditTarget } from './CreditModal'
 import { PayInvoiceModal, type PayTarget } from './PayInvoiceModal'
 
 const shortMonth = (key: string): string => `${formatMonthLabel(key).slice(0, 3).toLowerCase()}/${key.slice(2, 4)}`
@@ -100,9 +103,12 @@ export function CardsPage(): ReactNode {
         <p className="text-sm text-slate-500 dark:text-slate-400">
           A compra é a despesa; o pagamento da fatura só quita o que já foi gasto.
         </p>
-        <Button icon={<Plus className="h-4 w-4" />} onClick={() => setForm({ open: true })}>
-          Novo cartão
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {cards.length > 0 && <ImportStatementButton cardId={selected?.id} />}
+          <Button icon={<Plus className="h-4 w-4" />} onClick={() => setForm({ open: true })}>
+            Novo cartão
+          </Button>
+        </div>
       </div>
 
       {cards.length === 0 ? (
@@ -237,6 +243,7 @@ function CardDetail({
   const shownMonth = month ?? defaultMonth
   const shown = invoices.find((i) => i.referenceMonth === shownMonth)
   const [pay, setPay] = useState<PayTarget | null>(null)
+  const [credit, setCredit] = useState<CreditTarget | null>(null)
 
   const detail = useData(() => (shown ? call('cards:invoice', { invoiceId: shown.id }) : Promise.resolve(null)), [shown?.id])
 
@@ -289,6 +296,20 @@ function CardDetail({
     if (ok) await run(() => call('invoices:deletePayment', { id }), 'Pagamento excluído.')
   }
 
+  const deleteCredit = async (id: number, description: string): Promise<void> => {
+    const ok = await confirm({
+      title: 'Excluir estorno',
+      message: (
+        <>
+          Excluir o estorno <strong>{description}</strong>? A fatura volta a cobrar esse valor.
+        </>
+      ),
+      confirmLabel: 'Excluir',
+      danger: true
+    })
+    if (ok) await run(() => call('invoices:deleteCredit', { id }), 'Estorno excluído.')
+  }
+
   // Abas de faturas: todas as existentes + a atual (mesmo vazia), em ordem.
   const months = Array.from(new Set([...invoices.map((i) => i.referenceMonth), card.currentInvoiceMonth])).sort()
   const ongoing = purchases.filter((p) => p.installmentCount > 1 && p.remainingInstallments > 0)
@@ -310,6 +331,11 @@ function CardDetail({
             {!card.archived && (
               <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => openMovement({ mode: 'despesa', cardId: card.id })}>
                 Nova compra
+              </Button>
+            )}
+            {!card.archived && (
+              <Button size="sm" variant="secondary" icon={<Undo2 className="h-4 w-4" />} onClick={() => setCredit({ card, month: shownMonth })}>
+                Estorno
               </Button>
             )}
             <IconButton label="Ver no histórico" onClick={() => navigate(`/lancamentos?cartao=${card.id}`)}>
@@ -419,11 +445,35 @@ function CardDetail({
             </tbody>
           </table>
         ) : (
-          <EmptyState
+          !detail.data?.credits.length && <EmptyState
             icon={<Receipt className="h-5 w-5" />}
             title="Nenhuma compra nesta fatura"
             description={card.archived ? undefined : 'Use "Nova compra" ou o botão Nova movimentação (Ctrl+N) escolhendo este cartão em "Pago com".'}
           />
+        )}
+
+        {detail.data && detail.data.credits.length > 0 && (
+          <div className="border-t border-slate-100 px-5 py-3 dark:border-slate-800">
+            <div className="mb-1.5 text-xs font-medium tracking-wide text-slate-500 uppercase dark:text-slate-400">Estornos</div>
+            <ul className="space-y-1">
+              {detail.data.credits.map((k) => (
+                <li key={k.id} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <CategoryIcon icon={k.categoryIcon} color={k.categoryColor} size="sm" />
+                    <span className="truncate">
+                      {formatDateBR(k.date)} · {k.description} · <span className="text-slate-500 dark:text-slate-400">{k.categoryName}</span>
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1">
+                    <span className="font-medium text-receita tabular-nums">− {money(k.amountCents)}</span>
+                    <IconButton label="Excluir estorno" className="hover:text-red-600" onClick={() => void deleteCredit(k.id, k.description)}>
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </IconButton>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
 
         {detail.data && detail.data.payments.length > 0 && (
@@ -493,6 +543,7 @@ function CardDetail({
       )}
 
       <PayInvoiceModal target={pay} onClose={() => setPay(null)} />
+      <CreditModal target={credit} onClose={() => setCredit(null)} />
     </div>
   )
 }
@@ -522,6 +573,8 @@ function InvoiceSummary({ invoice, month, onPay }: { invoice?: InvoiceView; mont
         </div>
         <Info label="Fechamento" value={formatDateBR(invoice.closingDate)} />
         <Info label="Vencimento" value={formatDateBR(invoice.dueDate)} />
+        {invoice.creditsCents > 0 && <Info label="Estornos" value={`− ${money(invoice.creditsCents)}`} />}
+        {invoice.carriedCents > 0 && <Info label="Crédito da anterior" value={`− ${money(invoice.carriedCents)}`} />}
         {invoice.paidCents > 0 && <Info label="Pago" value={money(invoice.paidCents)} />}
         {invoice.paidCents > 0 && invoice.remainingCents > 0 && <Info label="Restante" value={money(invoice.remainingCents)} />}
       </div>
