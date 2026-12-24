@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
@@ -70,7 +70,8 @@ describe('Disfarce', () => {
       writeFileSync(join(dir, 'b.csv'), 'date,title,amount\n2026-12-05,Zulmira,10.55')
       writeFileSync(join(dir, 'c.pdf'), buildPdf([[{ text: 'Extrato de Belarmina Xisto', x: 50, y: 60 }, { text: '1.234,56', x: 400, y: 60 }]]))
       writeFileSync(join(dir, 'd.pdf'), buildPdf([[{ text: 'Extrato de Belarmina Xisto', x: 50, y: 60 }]], { password: 'x' }))
-      writeFileSync(join(dir, 'e.pdf'), 'Belarmina')
+      mkdirSync(join(dir, 'Pasta da Belarmina'))
+      writeFileSync(join(dir, 'Pasta da Belarmina', 'e.pdf'), 'Belarmina')
       const { stdout, stderr } = await run(process.execPath, [CLI, dir]).catch((e: { stdout: string; stderr: string }) => e)
       expect(stdout.trim().split(/\r?\n/).slice(0, 5)).toEqual([
         'pronto: ofx-1.txt',

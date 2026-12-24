@@ -4,7 +4,7 @@
  *
  *   node scripts/disfarcar/cli.ts "C:\pasta\com\os\arquivos"
  *
- * Grava os .txt numa subpasta "disfarcados". Na tela só aparecem os nomes novos:
+ * Olha também as subpastas. Grava os .txt numa subpasta "disfarcados". Na tela só aparecem os nomes novos:
  * nunca o conteúdo, nem o nome dos arquivos originais.
  */
 import { mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
@@ -35,7 +35,7 @@ async function main(): Promise<void> {
   if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) {
     throw new Aviso('Os arquivos estão dentro da pasta do projeto. Tire eles de lá primeiro.')
   }
-  const files = (isDir ? (await readdir(folder)).sort().map((f) => join(folder, f)) : [input]).filter((f) => KINDS.includes(extname(f).toLowerCase()))
+  const files = (isDir ? await listFiles(folder, 3) : [input]).filter((f) => KINDS.includes(extname(f).toLowerCase()))
   if (files.length === 0) throw new Aviso('Não achei nenhum arquivo PDF, OFX ou CSV.')
 
   await mkdir(join(folder, OUT), { recursive: true })
@@ -58,6 +58,16 @@ async function main(): Promise<void> {
   }
   console.log(`\nOs disfarçados estão na subpasta "${OUT}", junto dos originais. Abra e confira antes de mostrar.`)
   if (failed) process.exitCode = 1
+}
+
+/** Arquivos da pasta e das subpastas, sem seguir atalhos nem voltar ao que já foi disfarçado. */
+async function listFiles(folder: string, depth: number): Promise<string[]> {
+  const entries = (await readdir(folder, { withFileTypes: true })).sort((a, b) => (a.name < b.name ? -1 : 1))
+  const files = entries.filter((e) => e.isFile()).map((e) => join(folder, e.name))
+  if (depth > 0) {
+    for (const e of entries) if (e.isDirectory() && e.name !== OUT) files.push(...(await listFiles(join(folder, e.name), depth - 1)))
+  }
+  return files
 }
 
 async function maskFile(file: string, kind: string, masker: Masker): Promise<{ text: string; masker: Masker }> {
