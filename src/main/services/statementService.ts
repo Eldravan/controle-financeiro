@@ -9,6 +9,7 @@ import type { AccountView } from '@shared/schemas/finance'
 import {
   statementImportSchema,
   statementTargetSchema,
+  type CategorySuggestion,
   type ImportBatchView,
   type RowStatus,
   type RowType,
@@ -42,7 +43,7 @@ export interface StatementDeps {
   rules: CategoryRuleService
 }
 
-type RecordType = 'transacao' | 'pendente_pago' | 'transferencia' | 'pagamento_fatura' | 'investimento' | 'compra' | 'credito'
+type RecordType = 'transacao' | 'pendente_pago' | 'transferencia' | 'pagamento_fatura' | 'investimento' | 'compra' | 'credito' | 'parcela'
 
 /** Validade da análise: depois disso, é preciso escolher o arquivo de novo. */
 const ANALYSIS_TTL_MS = 30 * 60 * 1000
@@ -52,8 +53,13 @@ const MANUAL_DAYS = 3
 const PENDING_DAYS = 10
 /** Entre o pagamento e o vencimento da fatura. */
 const INVOICE_DAYS = 40
-/** Diferença aceita no valor da parcela, por causa da divisão do total. */
-const INSTALLMENT_TOLERANCE_CENTS = 2
+/** Entre o fechamento do arquivo e o do cartão cadastrado, para achar o mês da fatura. */
+const CLOSING_DAYS = 10
+/**
+ * Diferença aceita no valor da parcela, por causa da divisão do total: há banco que
+ * põe toda a sobra na 1ª parcela, e ela é sempre menor que o número de parcelas.
+ */
+const installmentTolerance = (count: number): number => Math.max(2, count)
 
 const TABLES: Record<RecordType, string> = {
   transacao: 'transactions',
@@ -62,7 +68,8 @@ const TABLES: Record<RecordType, string> = {
   pagamento_fatura: 'invoice_payments',
   investimento: 'investment_transactions',
   compra: 'credit_card_purchases',
-  credito: 'invoice_credits'
+  credito: 'invoice_credits',
+  parcela: 'credit_card_purchases'
 }
 
 interface Pending {
@@ -106,9 +113,11 @@ interface ExistingPurchase {
 const daysBetween = (a: string, b: string): number =>
   Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000
 
+const titleOf = (line: StatementLine): string => (line.title ?? line.description).trim()
+
 /** "TV - Parcela 5/10" → "TV": o número da parcela já fica guardado na compra. */
 const purchaseName = (line: StatementLine): string => {
-  const text = line.description.trim()
+  const text = titleOf(line)
   if (!line.installment) return text
   return (
     text
@@ -177,7 +186,7 @@ export class StatementService {
       target: statement.target,
       periodStart: statement.periodStart ?? dates[0]!,
       periodEnd: statement.periodEnd ?? dates[dates.length - 1]!,
-      totalCents: statement.totalCents
+      check: statement.check
     }
     const analysis =
       statement.target === 'conta'
@@ -214,7 +223,7 @@ export class StatementService {
     // O que já foi importado antes não pode casar também com outra linha do arquivo.
     for (const m of marks.byLine.values()) used.add(m.mark.recordKey)
 
-    const rows = statement.lines.map((line): StatementRow => {
+    const analyzeLine = (line: StatementLine): StatementRow => {
       const row = this.baseRow(line)
       if (line.hint === 'saldo' || line.amountCents === 0) {
         return { ...row, status: 'ignorado', message: 'Linha só informativa: não é uma movimentação.' }
@@ -223,8 +232,7 @@ export class StatementService {
       const main: RowType = out ? 'despesa' : 'receita'
       row.types = out ? ['despesa', 'transferencia', 'investimento'] : ['receita', 'transferencia', 'investimento']
       row.type = main
-      row.suggestion = suggest(line.description, main)
-      if (line.hint === 'encargo' && out) row.suggestion ??= suggest('IOF', 'despesa')
+      row.suggestion = this.suggestFor(suggest, line, main)
       if (line.hint === 'transferencia_propria') row.type = 'transferencia'
       if (line.hint === 'aplicacao' || line.hint === 'resgate') row.type = 'investimento'
 
@@ -242,7 +250,8 @@ export class StatementService {
       if (same) return { ...row, ...this.manualDuplicate(same) }
 
       if (line.hint === 'pagamento_fatura' && out) {
-        row.types = ['pagamento_fatura']
+        // Nunca vira despesa. Transferência fica disponível: pode ser dinheiro para a conta do mesmo banco.
+        row.types = ['pagamento_fatura', 'transferencia']
         row.type = 'pagamento_fatura'
         row.suggestion = null
         const invoice = this.takeInvoice(invoices, line)
@@ -250,7 +259,8 @@ export class StatementService {
           return {
             ...row,
             status: 'bloqueado',
-            message: 'Pagamento de fatura do cartão. Importe a fatura primeiro e depois este extrato de novo: o pagamento não é uma despesa nova.'
+            message:
+              'Pagamento de fatura do cartão, mas não há no app uma fatura em aberto com esse valor. Importe a fatura primeiro e depois este extrato de novo: o pagamento não é uma despesa nova.'
           }
         }
         return { ...row, invoiceId: invoice.id }
@@ -270,13 +280,19 @@ export class StatementService {
         }
       }
       return row
-    })
+    }
+    // Em ordem de data, porque um pagamento muda o que falta na fatura; devolve na ordem do arquivo.
+    const byId = new Map(
+      [...statement.lines].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).map((line) => [line.id, analyzeLine(line)])
+    )
+    const rows = statement.lines.map((line) => byId.get(line.id)!)
 
     const closing = statement.closingBalance
     return {
       accountId: account.id,
       cardId: null,
       invoiceMonth: null,
+      invoiceMonthGuessed: false,
       invoiceOpen: false,
       rows,
       linesCents: this.sumLines(rows),
@@ -292,7 +308,8 @@ export class StatementService {
     if (cardId == null) throw new DomainError('Escolha o cartão desta fatura.')
     const card = this.svc.cards.get(cardId)
     if (card.archived) throw new DomainError(`O cartão "${card.name}" está arquivado. Reative-o para importar.`)
-    const month = chosenMonth ?? statement.invoiceMonth
+    const informed = chosenMonth ?? statement.invoiceMonth
+    const month = informed ?? this.monthByClosing(card, statement.closingDate)
     if (month == null) throw new DomainError('O arquivo não diz o mês da fatura. Informe o mês do vencimento.')
 
     const suggest = this.svc.rules.suggester()
@@ -311,8 +328,7 @@ export class StatementService {
       const refund = line.amountCents > 0
       row.type = refund ? 'estorno' : 'compra'
       row.types = [row.type]
-      row.suggestion = suggest(line.description, 'despesa')
-      if (line.hint === 'encargo') row.suggestion ??= suggest('IOF', 'despesa')
+      row.suggestion = this.suggestFor(suggest, line, 'despesa')
 
       if (monthKeyOf(line.date) > month) {
         return {
@@ -325,7 +341,7 @@ export class StatementService {
       if (known) return { ...row, ...known }
 
       if (line.installment && !refund) {
-        const match = this.takePurchase(purchases, line, month, used)
+        const match = this.takePurchase(purchases, allMarks, line, month, used)
         if (match) return { ...row, ...match }
         return row
       }
@@ -338,7 +354,8 @@ export class StatementService {
       accountId: null,
       cardId: card.id,
       invoiceMonth: month,
-      invoiceOpen: invoiceDates(month, card.closingDay, card.dueDay).closingDate > this.today(),
+      invoiceMonthGuessed: informed == null,
+      invoiceOpen: (statement.closingDate ?? invoiceDates(month, card.closingDay, card.dueDay).closingDate) > this.today(),
       rows,
       linesCents: -this.sumLines(rows),
       closingBalance: null,
@@ -350,7 +367,8 @@ export class StatementService {
     return {
       id: line.id,
       date: line.date,
-      description: line.description,
+      description: titleOf(line),
+      bankText: line.description,
       amountCents: line.amountCents,
       installment: line.installment,
       status: 'novo',
@@ -360,8 +378,30 @@ export class StatementService {
       suggestion: null,
       pendingId: null,
       invoiceId: null,
-      merchantKey: merchantKey(line.description)
+      purchaseId: null,
+      merchantKey: merchantKey(titleOf(line))
     }
+  }
+
+  /** Primeiro pelo nome da loja; depois pelo texto todo do banco ("SALÁRIO EMPRESA X"). */
+  private suggestFor(
+    suggest: ReturnType<CategoryRuleService['suggester']>,
+    line: StatementLine,
+    kind: 'receita' | 'despesa'
+  ): CategorySuggestion | null {
+    const found = suggest(titleOf(line), kind) ?? suggest(line.description, kind)
+    // "IOF de Netflix" é imposto, não assinatura; mas vale o que o usuário já escolheu.
+    return line.hint === 'encargo' && kind === 'despesa' && (!found || found.source === 'lista') ? suggest('IOF', 'despesa') : found
+  }
+
+  /** Mês da fatura do cartão cujo fechamento é o mais próximo do que está no arquivo. */
+  private monthByClosing(card: CardView, closingDate: string | null): string | null {
+    if (closingDate == null) return null
+    const best = [-1, 0, 1, 2]
+      .map((d) => addMonths(monthKeyOf(closingDate), d))
+      .map((month) => ({ month, days: daysBetween(invoiceDates(month, card.closingDay, card.dueDay).closingDate, closingDate) }))
+      .sort((a, b) => a.days - b.days)[0]!
+    return best.days <= CLOSING_DAYS ? best.month : null
   }
 
   private sumLines(rows: StatementRow[]): number {
@@ -554,24 +594,38 @@ export class StatementService {
    */
   private takePurchase(
     purchases: ExistingPurchase[],
+    marks: Mark[],
     line: StatementLine,
     month: string,
     used: Set<string>
-  ): { status: RowStatus; message: string } | null {
+  ): Partial<StatementRow> | null {
     const { number, count } = line.installment!
     const startMonth = addMonths(month, 1 - number)
     const name = merchantKey(purchaseName(line))
-    const same = purchases.filter(
+    const free = purchases.filter((p) => !used.has(`credit_card_purchases:${p.id}`) && p.count === count)
+    // Há banco que repete o mesmo identificador em todas as parcelas da compra.
+    const sameId = new Set(line.externalId ? marks.filter((m) => m.externalId === line.externalId).map((m) => m.recordKey) : [])
+    const byBankId = free.find((p) => sameId.has(`credit_card_purchases:${p.id}`))
+    const same = free.filter(
       (p) =>
-        !used.has(`credit_card_purchases:${p.id}`) &&
-        p.count === count &&
         p.startMonth === startMonth &&
-        Math.abs(p.totalCents / p.count + line.amountCents) <= INSTALLMENT_TOLERANCE_CENTS
+        Math.abs(p.totalCents / p.count + line.amountCents) <= installmentTolerance(count)
     )
-    const exact = same.find((p) => merchantKey(p.description) === name)
+    const exact = byBankId ?? same.find((p) => merchantKey(p.description) === name)
     const found = exact ?? same[0]
     if (!found) return null
     used.add(`credit_card_purchases:${found.id}`)
+    const current = exact && number > 1 ? this.svc.cards.adjustableInstallment(exact.id) : null
+    const difference = current == null ? 0 : -line.amountCents - current
+    if (exact && difference !== 0 && Math.abs(difference) <= installmentTolerance(count)) {
+      return {
+        types: ['ajustar_parcela'],
+        type: 'ajustar_parcela',
+        suggestion: null,
+        purchaseId: exact.id,
+        message: `Parcela da compra "${exact.description}", que já está no app. O banco cobrou ${formatBRL(-line.amountCents)}, e o app corrige as parcelas que faltam.`
+      }
+    }
     return exact
       ? { status: 'parcela_existente', message: `Parcela da compra "${found.description}", que já está no app.` }
       : {
@@ -617,7 +671,7 @@ export class StatementService {
       .map((i: InvoiceView) => ({ id: i.id, dueDate: i.dueDate, remainingCents: i.remainingCents }))
   }
 
-  /** Fatura que este pagamento quita: o valor exato vale mais; depois, o vencimento mais próximo. */
+  /** Fatura que este pagamento quita: valor exato; depois, a que vence primeiro; por fim, a vencida mais recente. */
   private takeInvoice(invoices: Array<{ id: number; dueDate: string; remainingCents: number }>, line: StatementLine) {
     const amount = -line.amountCents
     const near = invoices
@@ -625,6 +679,7 @@ export class StatementService {
       .sort(
         (a, b) =>
           Number(b.remainingCents === amount) - Number(a.remainingCents === amount) ||
+          Number(a.dueDate < line.date) - Number(b.dueDate < line.date) ||
           daysBetween(a.dueDate, line.date) - daysBetween(b.dueDate, line.date)
       )[0]
     if (near) near.remainingCents -= amount
@@ -648,6 +703,14 @@ export class StatementService {
     if (Date.now() > pending.expiresAt) throw new DomainError('A análise expirou. Escolha o arquivo de novo.')
     if (this.fingerprint() !== pending.fingerprint) {
       throw new DomainError('Os dados do app mudaram depois da análise. Escolha o arquivo de novo.')
+    }
+
+    const { check, linesCents, target } = pending.analysis
+    const checked = check.status === 'confere' || (target === 'cartao' && data.typedTotalCents === linesCents)
+    if (!checked && !data.acceptMismatch) {
+      // A prévia continua valendo: falta só o usuário confirmar.
+      this.pending = pending
+      throw new DomainError('A soma do que foi lido não foi conferida com o total do arquivo. Confirme na prévia para importar assim mesmo.')
     }
 
     const lines = new Map(pending.statement.lines.map((l) => [l.id, l]))
@@ -720,9 +783,16 @@ export class StatementService {
           purchaseDate: line.date,
           installmentCount: count,
           paidInstallmentsBefore: number - 1,
-          firstInvoiceMonth: analysis.invoiceMonth
+          firstInvoiceMonth: analysis.invoiceMonth,
+          notes: number > 1 ? `Entrou pela parcela ${number}/${count}. O banco não informa a data da compra.` : null
         })
         return { type: 'compra', id }
+      }
+      case 'ajustar_parcela': {
+        // A compra é a que a análise encontrou; a interface não escolhe outra.
+        const id = analysis.rows.find((r) => r.id === line.id)!.purchaseId!
+        const before = this.svc.cards.adjustInstallments(id, amountCents)
+        return { type: 'parcela', id, undo: JSON.stringify({ amountCents: before }) }
       }
       case 'estorno': {
         const id = this.svc.cards.createCredit({
@@ -896,6 +966,9 @@ export class StatementService {
         return this.svc.investments.deleteTransaction(id)
       case 'compra':
         return this.svc.cards.deletePurchase(id)
+      case 'parcela':
+        this.svc.cards.adjustInstallments(id, (JSON.parse(undoData!) as { amountCents: number }).amountCents)
+        return
       case 'credito':
         return this.svc.cards.deleteCredit(id)
     }

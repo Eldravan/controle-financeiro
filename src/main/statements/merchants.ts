@@ -6,11 +6,11 @@ import type { CategoryKind } from '@shared/domain'
 import { norm } from '../spreadsheet/cells'
 
 /** Intermediadores que vêm antes do nome da loja: "IFD*Pizzaria", "MP *Loja". */
-const PREFIX = /^(?:ifd|pag|pg|mp|mercadopago|mercado pago|picpay|pagseguro|sumup|stone|ton|cielo|getnet|rede|ec|dl|dm|hna|htm|ebn|paypal|pp|zp|asa|iugu|vindi|pagarme)\s*\*\s*/
+const PREFIX = /^(?:ifd|pag|pg|mp|mercadopago|mercado pago|picpay|pagseguro|sumup|stone|ton|cielo|getnet|rede|ec|dl|dm|hna|htm|ebn|paypal|pp|zp|asa|iugu|vindi|pagarme|[a-z]{2,3})\s*\*\s*/
 
 /** Como o banco descreve a operação, antes do nome de quem pagou ou recebeu. */
 const OPERATION =
-  /^(?:(?:compra|pagto|pagamento|pgto|pag)\s+(?:no\s+|com\s+|em\s+|de\s+)?(?:cartao\s+(?:de\s+)?)?(?:debito|boleto|conta)|compra\s+(?:aprovada|online)|debito\s+automatico|deb\s+autom?|(?:pix|ted|doc|transferencia)(?:\s+(?:qrs|qr\s*code|pix))?(?:\s+(?:enviad[oa]|recebid[oa]|transf|env|rec|des|pelo pix))*|rshop|visa\s+electron)[\s\-:.]+/
+  /^(?:pagamento\s+(?:de\s+)?pix(?:\s+qr\s*code)?|(?:compra|pagto|pagamento|pgto|pag)\s+(?:no\s+|com\s+|em\s+|de\s+)?(?:cartao\s+(?:de\s+)?)?(?:debito|boleto|conta)|compra\s+(?:aprovada|online)|debito\s+automatico|deb\s+autom?|(?:pix|ted|doc|transferencia)(?:\s+(?:qrs|qr\s*code|pix))?(?:\s+(?:enviad[oa]|recebid[oa]|transf|env|rec|des|pelo pix))*|rshop|visa\s+electron)[\s\-:.]+/
 
 const CITIES = [
   'sao paulo', 'rio de janeiro', 'belo horizonte', 'brasilia', 'salvador', 'fortaleza', 'curitiba', 'manaus', 'recife', 'goiania',

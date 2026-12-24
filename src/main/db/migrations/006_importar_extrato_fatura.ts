@@ -64,9 +64,9 @@ export const migration006: Migration = {
       amount_cents INTEGER NOT NULL CHECK (amount_cents <> 0),
       raw_text     TEXT    NOT NULL,
       record_type  TEXT    NOT NULL CHECK (record_type IN (
-                     'transacao', 'pendente_pago', 'transferencia', 'pagamento_fatura', 'investimento', 'compra', 'credito')),
+                     'transacao', 'pendente_pago', 'transferencia', 'pagamento_fatura', 'investimento', 'compra', 'credito', 'parcela')),
       record_id    INTEGER NOT NULL,
-      -- Situação anterior do lançamento pendente, para poder desfazer.
+      -- Situação anterior do lançamento pendente ou da parcela corrigida, para poder desfazer.
       undo_data    TEXT
     );
     CREATE INDEX ix_import_items_batch ON import_items (batch_id);

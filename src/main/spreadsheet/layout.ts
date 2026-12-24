@@ -205,9 +205,10 @@ export const SHEETS: SheetDef[] = [
       { key: 'parcelasPagas', header: 'Parcelas já pagas', required: false, type: 'int', width: 12, min: 0, max: 71, note: 'Opcional. Para compras que já estavam em andamento quando você começou a usar o app.\nEx.: 10x com 4 já pagas → o app lança da 5/10 à 10/10. As já pagas não contam como despesa nem ocupam limite.\nDe 0 até o total de parcelas menos 1. Em branco = 0.' },
       req(text('categoria', 'Categoria', 20, 'Categoria de despesa (lista da aba Categorias).', { list: { sheet: 'categorias' } })),
       { key: 'primeiraFatura', header: 'Mês da 1ª fatura', required: false, type: 'month', width: 15, note: 'Opcional (MM/AAAA). Mês em que vence a fatura da 1ª parcela lançada.\nEm branco, o app calcula pela data da compra (com parcelas já pagas: a próxima fatura em aberto).' },
-      text('observacoes', 'Observações', 26, 'Opcional.', { maxLength: 500 })
+      text('observacoes', 'Observações', 26, 'Opcional.', { maxLength: 500 }),
+      { key: 'primeiraParcela', header: 'Valor da 1ª parcela', required: false, type: 'money', width: 14, note: 'Opcional. Só se a 1ª parcela for diferente das outras.\nEm branco, o app divide o total por igual.' }
     ],
-    example: [d('2026-12-05'), 'Nubank Roxinho', 'TV da sala', 900, 3, null, 'Tecnologia', null, null]
+    example: [d('2026-12-05'), 'Nubank Roxinho', 'TV da sala', 900, 3, null, 'Tecnologia', null, null, null]
   },
   {
     key: 'transferencias',

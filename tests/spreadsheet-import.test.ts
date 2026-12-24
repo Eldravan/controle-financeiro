@@ -74,6 +74,8 @@ function populated() {
   s.cards.createPurchase(purchase(c.id, s.categoryId('Viagens'), { description: 'Passagem', totalCents: 120_000, installmentCount: 10, purchaseDate: '2026-11-20', firstInvoiceMonth: '2026-12', notes: 'férias' }))
   // Compra em andamento antes do app: 10x com 4 já pagas.
   s.cards.createPurchase(purchase(c.id, s.categoryId('Tecnologia'), { description: 'Geladeira', totalCents: 250_000, installmentCount: 10, purchaseDate: '2026-08-20', paidInstallmentsBefore: 4 }))
+  // O banco pôs a sobra dos centavos toda na 1ª parcela.
+  s.cards.createPurchase(purchase(c.id, s.categoryId('Lazer'), { description: 'Ingresso', totalCents: 10_005, installmentCount: 6, firstInstallmentCents: 1_670 }))
   const inv = s.cards.listInvoices(c.id).find((i) => i.referenceMonth === '2027-01')!
   s.cards.payInvoice({ invoiceId: inv.id, accountId: nubank.id, amountCents: inv.totalCents, date: '2026-12-08' })
   // Estorno numa fatura já paga: a sobra passa para a fatura seguinte.

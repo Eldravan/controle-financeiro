@@ -5,7 +5,10 @@
  * Formato de data, de número e idioma do arquivo ficam DENTRO do leitor.
  */
 
+import type { StatementCheck } from '@shared/schemas/statement'
 import type { StatementDocument } from './document'
+
+export type { StatementCheck }
 
 /** O que o leitor conseguiu reconhecer na linha, pelo texto do banco. */
 export type LineHint =
@@ -25,8 +28,10 @@ export interface StatementLine {
   id: string
   /** AAAA-MM-DD. */
   date: string
-  /** Texto do banco, sem alterações. */
+  /** Texto completo do banco. */
   description: string
+  /** Só o nome da loja ou da pessoa, se o banco separar. */
+  title: string | null
   /** Centavos com sinal: negativo = gasto ou saída; positivo = entrada ou estorno. */
   amountCents: number
   /** Identificador dado pelo banco, se houver. */
@@ -47,8 +52,10 @@ export interface ParsedStatement {
   periodEnd: string | null
   /** Fatura: mês do vencimento, se o arquivo informar. */
   invoiceMonth: string | null
-  /** Fatura: total a pagar impresso no arquivo. */
-  totalCents: number | null
+  /** Fatura: dia do fechamento, se o arquivo informar. */
+  closingDate: string | null
+  /** O que foi lido bate com o total ou os saldos impressos no arquivo? */
+  check: StatementCheck
   /** Extrato: saldo no fim do período. */
   closingBalance: { date: string; cents: number } | null
   lines: StatementLine[]

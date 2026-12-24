@@ -12,9 +12,10 @@ const statement = (target: 'conta' | 'cartao', lines: L[], o: Partial<ParsedStat
   periodStart: null,
   periodEnd: null,
   invoiceMonth: null,
-  totalCents: null,
+  closingDate: null,
+  check: { status: 'confere' },
   closingBalance: null,
-  lines: lines.map((l, i) => ({ id: `l${i}`, externalId: null, installment: null, hint: null, ...l })),
+  lines: lines.map((l, i) => ({ id: `l${i}`, title: null, externalId: null, installment: null, hint: null, ...l })),
   ...o
 })
 

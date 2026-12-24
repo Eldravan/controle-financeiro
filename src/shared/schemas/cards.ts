@@ -88,9 +88,20 @@ export const purchaseInputSchema = z
       .min(0, { message: 'Não pode ser negativo.' })
       .max(71, { message: 'Máximo de 71 parcelas já pagas.' })
       .default(0),
+    /** Valor da 1ª parcela, quando ela é diferente das outras. */
+    firstInstallmentCents: positiveCentsSchema.nullish().transform((v) => v ?? null),
     notes: optionalText(500)
   })
   .strict()
+  .refine(
+    (d) =>
+      d.firstInstallmentCents == null ||
+      (d.installmentCount > 1 &&
+        d.paidInstallmentsBefore === 0 &&
+        d.totalCents - d.firstInstallmentCents >= d.installmentCount - 1 &&
+        (d.totalCents - d.firstInstallmentCents) % (d.installmentCount - 1) === 0),
+    { message: 'Tirando a 1ª parcela, as outras precisam ter todas o mesmo valor.', path: ['firstInstallmentCents'] }
+  )
   .refine((d) => d.paidInstallmentsBefore < d.installmentCount, {
     message: 'As parcelas já pagas devem ser menos que o total de parcelas.',
     path: ['paidInstallmentsBefore']

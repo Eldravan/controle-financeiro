@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { CategoryKind } from '../domain'
-import { idSchema, monthKeySchema } from './common'
+import { centsSchema, idSchema, monthKeySchema } from './common'
 
 /** Importação de extrato da conta e fatura do cartão. */
 
@@ -32,7 +32,9 @@ export const ROW_TYPES = [
   'pagamento_fatura',
   'investimento',
   'compra',
-  'estorno'
+  'estorno',
+  /** A compra parcelada já está no app; só o valor das parcelas muda. */
+  'ajustar_parcela'
 ] as const
 export type RowType = (typeof ROW_TYPES)[number]
 
@@ -43,10 +45,20 @@ export type RowType = (typeof ROW_TYPES)[number]
  */
 export type RowStatus = 'novo' | 'possivel_repetido' | 'ja_importado' | 'parcela_existente' | 'ignorado' | 'bloqueado'
 
+/** Conferência do que foi lido com o que está impresso no arquivo. */
+export type StatementCheck =
+  | { status: 'confere' }
+  /** O arquivo não traz o total: o usuário digita. */
+  | { status: 'sem_total' }
+  | { status: 'nao_confere'; expectedCents: number; readCents: number }
+
 export interface StatementRow {
   id: string
   date: string
+  /** Nome da loja ou da pessoa. */
   description: string
+  /** Texto completo do banco. */
+  bankText: string
   /** Negativo = gasto ou saída; positivo = entrada ou estorno. */
   amountCents: number
   installment: { number: number; count: number } | null
@@ -59,6 +71,8 @@ export interface StatementRow {
   suggestion: CategorySuggestion | null
   pendingId: number | null
   invoiceId: number | null
+  /** Compra parcelada cujas parcelas serão corrigidas. */
+  purchaseId: number | null
   /** Linhas da mesma loja têm a mesma chave: trocar a categoria de uma aplica nas outras. */
   merchantKey: string
 }
@@ -74,11 +88,12 @@ export interface StatementAnalysis {
   periodStart: string
   periodEnd: string
   invoiceMonth: string | null
+  /** O arquivo não diz o mês: o app calculou pelo fechamento, e o usuário confirma. */
+  invoiceMonthGuessed: boolean
   /** A fatura ainda não fechou: pode ganhar compras depois. */
   invoiceOpen: boolean
   rows: StatementRow[]
-  /** Total impresso na fatura; null se o arquivo não trouxer. */
-  totalCents: number | null
+  check: StatementCheck
   /** Fatura: compras menos estornos lidos. Extrato: entradas menos saídas. */
   linesCents: number
   /** Extrato: saldo final do banco e o saldo do app na mesma data, sem as linhas novas. */
@@ -102,6 +117,10 @@ const optionalId = idSchema.nullish().transform((v) => v ?? null)
 export const statementImportSchema = z
   .object({
     token: z.string().uuid(),
+    /** Total da fatura digitado pelo usuário, quando o arquivo não traz. */
+    typedTotalCents: centsSchema.nullish().transform((v) => v ?? null),
+    /** O usuário viu que a soma não bate e quer importar assim mesmo. */
+    acceptMismatch: z.boolean().default(false),
     rows: z
       .array(
         z

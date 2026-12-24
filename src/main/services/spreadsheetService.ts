@@ -371,7 +371,18 @@ export class SpreadsheetService {
       blank(t.notes)
     ])
 
+    // Compras em que o banco pôs a sobra dos centavos toda na 1ª parcela.
+    const firstOf = new Map(
+      all<{ id: number; first: number }>(
+        `SELECT p.id, f.amount_cents AS first
+           FROM credit_card_purchases p JOIN installments f ON f.purchase_id = p.id AND f.number = 1
+          WHERE p.installment_count > 1
+            AND f.amount_cents - (SELECT MIN(amount_cents) FROM installments WHERE purchase_id = p.id AND number > 1) NOT IN (0, 1)
+            AND (SELECT COUNT(DISTINCT amount_cents) FROM installments WHERE purchase_id = p.id AND number > 1) = 1`
+      ).map((r) => [r.id, r.first])
+    )
     rows.compras = all<{
+      id: number
       card_id: number
       description: string
       total_cents: number
@@ -390,7 +401,8 @@ export class SpreadsheetService {
       p.paid_installments_before > 0 ? p.paid_installments_before : null,
       categoryName.get(p.category_id) ?? null,
       month(p.first_invoice_month),
-      blank(p.notes)
+      blank(p.notes),
+      money(firstOf.get(p.id))
     ])
 
     rows.transferencias = all<{ from_account_id: number; to_account_id: number; amount_cents: number; date: string; description: string | null }>(

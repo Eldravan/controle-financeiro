@@ -145,18 +145,18 @@ export class CardService {
   }
 
   createPurchase(input: PurchaseInput): number {
-    const { record, card } = this.validatePurchase(input)
+    const { record, card, firstCents } = this.validatePurchase(input)
     if (card.archived) throw new DomainError(`O cartão "${card.name}" está arquivado. Reative-o para registrar compras.`)
     return transaction(this.db, () => {
       const id = this.repo.insertPurchase(record)
-      this.writeInstallments(id, record, card)
+      this.writeInstallments(id, record, card, firstCents)
       return id
     })
   }
 
   updatePurchase(id: number, input: PurchaseInput): void {
     const current = this.requirePurchase(id)
-    const { record, card } = this.validatePurchase(input)
+    const { record, card, firstCents } = this.validatePurchase(input)
     const locked = this.repo.paidInvoicesOfPurchase(id) > 0
     const scheduleChanged =
       record.cardId !== current.card_id ||
@@ -177,10 +177,33 @@ export class CardService {
       this.repo.updatePurchase(id, record)
       if (scheduleChanged) {
         this.repo.deleteInstallments(id)
-        this.writeInstallments(id, record, card)
+        this.writeInstallments(id, record, card, firstCents)
         this.repo.deleteEmptyInvoices(current.card_id)
       }
     })
+  }
+
+  /**
+   * Valor que a 2ª parcela em diante tem hoje, se ele ainda puder ser corrigido:
+   * compra acompanhada desde a 1ª, parcelas iguais e nenhuma dessas faturas paga.
+   */
+  adjustableInstallment(id: number): number | null {
+    const p = this.requirePurchase(id)
+    const parts = this.repo.purchaseInstallments(id)
+    const later = parts.filter((x) => x.number > 1)
+    if (p.paid_installments_before > 0 || later.length === 0) return null
+    if (later.some((x) => x.amount_cents !== later[0]!.amount_cents)) return null
+    if (later.some((x) => this.requireInvoice(x.invoice_id).paid_cents > 0)) return null
+    return later[0]!.amount_cents
+  }
+
+  /** Corrige os centavos da 2ª parcela em diante com o que o banco cobrou. Devolve o valor anterior. */
+  adjustInstallments(id: number, amountCents: number): number {
+    const before = this.adjustableInstallment(id)
+    if (before == null) throw new DomainError('As parcelas desta compra não podem mais ser corrigidas: há fatura paga ou valores diferentes.')
+    if (!Number.isInteger(amountCents) || amountCents <= 0) throw new DomainError('Valor de parcela inválido.')
+    transaction(this.db, () => this.repo.setLaterInstallments(id, amountCents))
+    return before
   }
 
   deletePurchase(id: number): void {
@@ -348,8 +371,8 @@ export class CardService {
     }
   }
 
-  private writeInstallments(purchaseId: number, record: PurchaseRecord, card: CardRow): void {
-    for (const part of installmentPlan(record.totalCents, record.installmentCount, record.firstInvoiceMonth, record.paidInstallmentsBefore)) {
+  private writeInstallments(purchaseId: number, record: PurchaseRecord, card: CardRow, firstCents: number | null): void {
+    for (const part of installmentPlan(record.totalCents, record.installmentCount, record.firstInvoiceMonth, record.paidInstallmentsBefore, firstCents)) {
       const invoiceId = this.ensureInvoice(card, part.invoiceMonth)
       this.repo.insertInstallment(purchaseId, invoiceId, part.number, part.amountCents)
     }
@@ -362,7 +385,7 @@ export class CardService {
     return this.repo.insertInvoice(card.id, month, d.closingDate, d.dueDate)
   }
 
-  private validatePurchase(input: PurchaseInput): { record: PurchaseRecord; card: CardRow } {
+  private validatePurchase(input: PurchaseInput): { record: PurchaseRecord; card: CardRow; firstCents: number | null } {
     const data = purchaseInputSchema.parse(input)
     const card = this.requireCard(data.cardId)
     const category = this.categories.find(data.categoryId)
@@ -388,6 +411,7 @@ export class CardService {
     }
     return {
       card,
+      firstCents: data.firstInstallmentCents,
       record: {
         cardId: card.id,
         description: data.description,

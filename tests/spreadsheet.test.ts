@@ -207,7 +207,7 @@ describe('Exportação', () => {
     expect(credito[col('lancamentos', 'categoria')]).toBeNull()
 
     const compras = dataRows(sheet(wb, 'compras'), SHEET_BY_KEY.compras.columns.length)
-    expect(compras).toEqual([[d('2026-12-05'), 'Roxinho', 'TV da sala', 900, 3, null, 'Tecnologia', d('2027-01-01'), null]])
+    expect(compras).toEqual([[d('2026-12-05'), 'Roxinho', 'TV da sala', 900, 3, null, 'Tecnologia', d('2027-01-01'), null, null]])
 
     const transf = dataRows(sheet(wb, 'transferencias'), SHEET_BY_KEY.transferencias.columns.length)
     expect(transf).toEqual([[d('2026-12-07'), 'Nubank', 'Carteira', 200, 'Saque']])

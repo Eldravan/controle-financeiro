@@ -34,14 +34,17 @@ export function invoiceMonthForPurchase(date: IsoDate, closingDay: number, dueDa
  * O valor é dividido sobre o total e o total de parcelas (os centavos de sobra
  * ficam nas primeiras). Com parcelas já pagas antes do app, elas são puladas:
  * só as restantes entram, com a numeração original, a partir de firstInvoiceMonth.
+ * Alguns bancos põem toda a sobra na 1ª parcela: firstCents informa o valor dela.
  */
 export function installmentPlan(
   totalCents: number,
   count: number,
   firstInvoiceMonth: MonthKey,
-  paidBefore = 0
+  paidBefore = 0,
+  firstCents: number | null = null
 ): Array<{ number: number; amountCents: number; invoiceMonth: MonthKey }> {
-  return splitInstallments(totalCents, count)
+  const amounts = firstCents == null ? splitInstallments(totalCents, count) : [firstCents, ...splitInstallments(totalCents - firstCents, count - 1)]
+  return amounts
     .map((amountCents, i) => ({ number: i + 1, amountCents, invoiceMonth: addMonths(firstInvoiceMonth, i - paidBefore) }))
     .slice(paidBefore)
 }

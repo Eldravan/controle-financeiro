@@ -253,10 +253,20 @@ export class CardsRepo {
         .get(purchaseId) as { n: number }
     ).n
   }
-  purchaseInstallments(purchaseId: number): Array<{ invoice_id: number; amount_cents: number }> {
+  purchaseInstallments(purchaseId: number): Array<{ number: number; invoice_id: number; amount_cents: number }> {
     return this.db
-      .prepare('SELECT invoice_id, amount_cents FROM installments WHERE purchase_id = ? ORDER BY number')
-      .all(purchaseId) as Array<{ invoice_id: number; amount_cents: number }>
+      .prepare('SELECT number, invoice_id, amount_cents FROM installments WHERE purchase_id = ? ORDER BY number')
+      .all(purchaseId) as Array<{ number: number; invoice_id: number; amount_cents: number }>
+  }
+  /** Troca o valor da 2ª parcela em diante e acerta o total da compra. */
+  setLaterInstallments(purchaseId: number, amountCents: number): void {
+    this.db.prepare('UPDATE installments SET amount_cents = ? WHERE purchase_id = ? AND number > 1').run(amountCents, purchaseId)
+    this.db
+      .prepare(
+        `UPDATE credit_card_purchases SET updated_at = datetime('now'),
+                total_cents = (SELECT SUM(amount_cents) FROM installments WHERE purchase_id = credit_card_purchases.id) WHERE id = ?`
+      )
+      .run(purchaseId)
   }
 
   /* Estornos (créditos na fatura) */
