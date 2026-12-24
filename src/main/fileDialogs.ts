@@ -5,8 +5,15 @@ import { DomainError } from '@shared/errors'
 import type { FileDialogs } from './ipc'
 import { MAX_PHOTO_BYTES } from './services/profileService'
 import { MAX_FILE_BYTES } from './spreadsheet/zipGuard'
+import { MAX_STATEMENT_BYTES } from './statements/limits'
 
 const FILTERS = [{ name: 'Planilha do Excel', extensions: ['xlsx'] }]
+
+/** O formato é descoberto pelo conteúdo; a extensão só ajuda a achar o arquivo. */
+const STATEMENT_FILTERS = [
+  { name: 'Extrato ou fatura (OFX, CSV ou PDF)', extensions: ['ofx', 'csv', 'pdf'] },
+  { name: 'Todos os arquivos', extensions: ['*'] }
+]
 
 const IMAGE_FILTERS = [{ name: 'Imagem (PNG, JPG ou WebP)', extensions: ['png', 'jpg', 'jpeg', 'webp'] }]
 
@@ -61,6 +68,29 @@ export function createFileDialogs(getWindow: () => BrowserWindow | null): FileDi
           isBusy(err)
             ? 'O arquivo está aberto em outro programa e não pôde ser lido. Feche-o e tente de novo.'
             : 'Não deu para ler o arquivo escolhido.'
+        )
+      }
+    },
+
+    async openStatement() {
+      const win = getWindow()
+      const options = { title: 'Escolher extrato ou fatura do banco', filters: STATEMENT_FILTERS, properties: ['openFile' as const] }
+      const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+      const file = result.filePaths[0]
+      if (result.canceled || !file) return null
+      let info
+      try {
+        info = await stat(file)
+      } catch {
+        throw new DomainError('Não deu para abrir o arquivo escolhido.')
+      }
+      if (!info.isFile()) throw new DomainError('Escolha o arquivo OFX, CSV ou PDF baixado do banco.')
+      if (info.size > MAX_STATEMENT_BYTES) throw new DomainError('O arquivo passa de 20 MB. Baixe um período menor.')
+      try {
+        return { fileName: basename(file), content: await readFile(file) }
+      } catch (err) {
+        throw new DomainError(
+          isBusy(err) ? 'O arquivo está aberto em outro programa. Feche-o e tente de novo.' : 'Não deu para ler o arquivo escolhido.'
         )
       }
     },

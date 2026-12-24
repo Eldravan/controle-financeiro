@@ -45,8 +45,8 @@ export interface StatementDeps {
 
 type RecordType = 'transacao' | 'pendente_pago' | 'transferencia' | 'pagamento_fatura' | 'investimento' | 'compra' | 'credito' | 'parcela'
 
-/** Validade da análise: depois disso, é preciso escolher o arquivo de novo. */
-const ANALYSIS_TTL_MS = 30 * 60 * 1000
+/** Validade da análise. Folgada: escolher a categoria de muitas linhas leva tempo. */
+const ANALYSIS_TTL_MS = 3 * 60 * 60 * 1000
 /** Dias de diferença aceitos entre o banco e o que foi digitado à mão. */
 const MANUAL_DAYS = 3
 /** Um lançamento pendente costuma ser pago alguns dias antes ou depois do vencimento. */
@@ -218,6 +218,7 @@ export class StatementService {
     const existing = this.accountMovements(account.id)
     const pendings = this.pendings(account.id)
     const invoices = this.openInvoices()
+    const canPayInvoice = invoices.length > 0
     const used = new Set<string>()
 
     // O que já foi importado antes não pode casar também com outra linha do arquivo.
@@ -231,10 +232,18 @@ export class StatementService {
       const out = line.amountCents < 0
       const main: RowType = out ? 'despesa' : 'receita'
       row.types = out ? ['despesa', 'transferencia', 'investimento'] : ['receita', 'transferencia', 'investimento']
+      // O banco pode dar outro nome ao pagamento da fatura: o usuário também pode dizer que é um.
+      if (out && canPayInvoice) row.types.push('pagamento_fatura')
       row.type = main
       row.suggestion = this.suggestFor(suggest, line, main)
       if (line.hint === 'transferencia_propria') row.type = 'transferencia'
       if (line.hint === 'aplicacao' || line.hint === 'resgate') row.type = 'investimento'
+      if (line.hint === 'pagamento_fatura' && out) {
+        // Nunca vira despesa. Transferência fica disponível: pode ser dinheiro para a conta do mesmo banco.
+        row.types = ['pagamento_fatura', 'transferencia']
+        row.type = 'pagamento_fatura'
+        row.suggestion = null
+      }
 
       if (line.date < account.initialBalanceDate) {
         return {
@@ -250,10 +259,6 @@ export class StatementService {
       if (same) return { ...row, ...this.manualDuplicate(same) }
 
       if (line.hint === 'pagamento_fatura' && out) {
-        // Nunca vira despesa. Transferência fica disponível: pode ser dinheiro para a conta do mesmo banco.
-        row.types = ['pagamento_fatura', 'transferencia']
-        row.type = 'pagamento_fatura'
-        row.suggestion = null
         const invoice = this.takeInvoice(invoices, line)
         if (!invoice) {
           return {
@@ -367,7 +372,7 @@ export class StatementService {
     return {
       id: line.id,
       date: line.date,
-      description: titleOf(line),
+      description: purchaseName(line),
       bankText: line.description,
       amountCents: line.amountCents,
       installment: line.installment,
@@ -748,7 +753,7 @@ export class StatementService {
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
                 )
                 .run(id, line.externalId, line.date, line.amountCents, line.description, record.type, record.id, record.undo ?? null)
-              this.learn(choice, row)
+              this.learn(choice, row, shortText(purchaseName(line)))
             } catch (err) {
               throw this.lineError(err, line)
             }
@@ -859,11 +864,11 @@ export class StatementService {
   }
 
   /** Aprende só o que o usuário escolheu diferente da sugestão (ou sem sugestão). */
-  private learn(choice: StatementRowChoice, row: StatementRow): void {
+  private learn(choice: StatementRowChoice, row: StatementRow, name: string): void {
     if (choice.categoryId == null || choice.categoryId === row.suggestion?.categoryId) return
-    if (choice.type === 'receita') this.svc.rules.learn(row.description, 'receita', choice.categoryId)
+    if (choice.type === 'receita') this.svc.rules.learn(name, 'receita', choice.categoryId)
     else if (choice.type === 'despesa' || choice.type === 'compra' || choice.type === 'estorno')
-      this.svc.rules.learn(row.description, 'despesa', choice.categoryId)
+      this.svc.rules.learn(name, 'despesa', choice.categoryId)
   }
 
   private lineError(err: unknown, line: StatementLine): unknown {

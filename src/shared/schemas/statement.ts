@@ -102,6 +102,28 @@ export interface StatementAnalysis {
   missing: Array<{ date: string; description: string; amountCents: number }>
 }
 
+/** Resposta ao abrir o arquivo: falta a senha do PDF ou já dá para escolher o destino. */
+export type StatementOpened =
+  | { step: 'senha'; fileName: string; wrong: boolean }
+  | {
+      step: 'destino'
+      fileName: string
+      label: string
+      target: 'conta' | 'cartao'
+      periodStart: string | null
+      periodEnd: string | null
+      invoiceMonth: string | null
+      /** null: o arquivo não dá pista do mês da fatura, então o usuário informa. */
+      closingDate: string | null
+      lineCount: number
+    }
+
+export const statementPasswordSchema = z
+  .object({ password: z.string().min(1, { message: 'Digite a senha do PDF.' }).max(200, { message: 'Senha longa demais.' }) })
+  .strict()
+
+export const categoryRuleUpdateSchema = z.object({ id: idSchema, categoryId: idSchema }).strict()
+
 export const statementTargetSchema = z
   .object({
     accountId: idSchema.nullish().transform((v) => v ?? null),

@@ -176,11 +176,21 @@ export class CardService {
     transaction(this.db, () => {
       this.repo.updatePurchase(id, record)
       if (scheduleChanged) {
+        // Mudou só a data ou o cartão: a 1ª parcela diferente, vinda do banco, continua igual.
+        const sameSplit = record.totalCents === current.total_cents && record.installmentCount === current.installment_count && record.paidInstallmentsBefore === 0
+        const first = firstCents ?? (sameSplit ? this.firstOfUnequal(id) : null)
         this.repo.deleteInstallments(id)
-        this.writeInstallments(id, record, card, firstCents)
+        this.writeInstallments(id, record, card, first)
         this.repo.deleteEmptyInvoices(current.card_id)
       }
     })
+  }
+
+  /** Valor da 1ª parcela, se todas as outras forem iguais entre si. */
+  private firstOfUnequal(id: number): number | null {
+    const [first, ...later] = this.repo.purchaseInstallments(id)
+    if (first?.number !== 1 || later.length === 0 || later.some((x) => x.amount_cents !== later[0]!.amount_cents)) return null
+    return first.amount_cents
   }
 
   /**

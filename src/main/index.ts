@@ -7,6 +7,7 @@ import { registerIpcHandlers } from './ipc'
 import { setSenderGuard } from './ipc/register'
 import { createServices } from './services'
 import { createFileDialogs } from './fileDialogs'
+import { createPdfReader } from './statements/pdfWindow'
 import { processPhoto } from './profile/photoProcessor'
 import type { Theme } from '@shared/schemas/settings'
 
@@ -176,7 +177,8 @@ app.whenReady().then(() => {
       nativeTheme.themeSource = toThemeSource(s.theme)
     },
     files: createFileDialogs(() => mainWindow),
-    processPhoto
+    processPhoto,
+    readPdf: createPdfReader(`${isDev && devUrl ? devUrl.replace(/\/$/, '') : APP_ORIGIN}/pdf.html`)
   })
 
   registerAppProtocol()

@@ -47,11 +47,14 @@ import {
   valuationSchema
 } from '@shared/schemas/investments'
 import { spreadsheetImportSchema } from '@shared/schemas/spreadsheet'
+import { categoryRuleUpdateSchema, statementImportSchema, statementPasswordSchema, statementTargetSchema } from '@shared/schemas/statement'
 import { profileNameSchema } from '@shared/schemas/profile'
 import { budgetInputSchema, budgetMonthSchema, reportRangeSchema } from '@shared/schemas/planning'
 import { z } from 'zod'
 import type { Services } from '../services'
 import type { PhotoProcessor } from '../services/profileService'
+import type { PdfTextReader } from '../statements/document'
+import { StatementSession } from '../statements/session'
 import { handle, handleAsync, noInput } from './register'
 
 /**
@@ -63,6 +66,8 @@ export interface FileDialogs {
   save(defaultName: string, content: () => Promise<Uint8Array>): Promise<string | null>
   /** Pergunta qual .xlsx abrir e lê; null se cancelou. */
   open(): Promise<{ fileName: string; content: Uint8Array } | null>
+  /** Pergunta qual extrato ou fatura abrir e lê; null se cancelou. */
+  openStatement(): Promise<{ fileName: string; content: Uint8Array } | null>
   /** Pergunta qual imagem usar como foto de perfil e lê; null se cancelou. */
   openImage(): Promise<Uint8Array | null>
 }
@@ -72,6 +77,8 @@ export interface IpcHooks {
   files?: FileDialogs
   /** Reduz a foto de perfil (nativeImage no app; falso nos testes). */
   processPhoto?: PhotoProcessor
+  /** Lê o texto do PDF numa janela isolada (falso nos testes). */
+  readPdf?: PdfTextReader
 }
 
 /**
@@ -183,7 +190,7 @@ export function registerIpcHandlers(services: Services, hooks: IpcHooks = {}): v
     if (!files) throw new DomainError('Diálogo de arquivos indisponível.')
     return files
   }
-  // Um diálogo por vez (planilha ou foto): evita duas janelas de arquivo abertas.
+  // Um diálogo por vez (planilha, extrato ou foto): evita duas janelas de arquivo abertas.
   let busy = false
   const exclusive = async <T>(fn: () => Promise<T>): Promise<T> => {
     if (busy) throw new DomainError('Já existe uma janela de arquivo aberta. Termine ou cancele ela primeiro.')
@@ -213,6 +220,31 @@ export function registerIpcHandlers(services: Services, hooks: IpcHooks = {}): v
   )
   handle('spreadsheet:import', spreadsheetImportSchema, (input) => s.spreadsheet.import(input))
   handle('spreadsheet:cancel', noInput, () => s.spreadsheet.cancelImport())
+
+  // Extrato da conta e fatura do cartão (só arquivos locais escolhidos pelo usuário)
+  const statement = new StatementSession(s.statements, async (bytes, password) => {
+    if (!hooks.readPdf) throw new DomainError('Leitura de PDF indisponível.')
+    return hooks.readPdf(bytes, password)
+  })
+  handleAsync('statements:open', noInput, () =>
+    exclusive(async () => {
+      const file = await requireFiles().openStatement()
+      return file && statement.open(file)
+    })
+  )
+  handleAsync('statements:unlock', statementPasswordSchema, ({ password }) => exclusive(() => statement.unlock(password)))
+  handle('statements:analyze', statementTargetSchema, (input) => statement.analyze(input))
+  handle('statements:import', statementImportSchema, (input) => {
+    const result = s.statements.import(input)
+    statement.clear()
+    return result
+  })
+  handle('statements:cancel', noInput, () => statement.clear())
+  handle('statements:batches', noInput, () => s.statements.listBatches())
+  handle('statements:undo', idInputSchema, ({ id }) => s.statements.undo(id))
+  handle('categoryRules:list', noInput, () => s.categoryRules.list())
+  handle('categoryRules:update', categoryRuleUpdateSchema, ({ id, categoryId }) => s.categoryRules.setCategory(id, categoryId))
+  handle('categoryRules:delete', idInputSchema, ({ id }) => s.categoryRules.delete(id))
 
   // Perfil (opcional): nome e foto, guardados no banco
   handle('profile:get', noInput, () => s.profile.get())

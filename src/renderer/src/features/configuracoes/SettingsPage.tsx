@@ -9,6 +9,7 @@ import { call } from '@renderer/lib/api'
 import { Card, CardHeader } from '@renderer/components/ui/Card'
 import { SegmentedControl, SettingRow, Switch, selectClass } from '@renderer/components/ui/Controls'
 import { SpreadsheetSection } from './SpreadsheetSection'
+import { StatementSection } from './StatementSection'
 import { ProfileSection } from './ProfileSection'
 
 const THEME_OPTIONS = [
@@ -104,6 +105,8 @@ export function SettingsPage(): ReactNode {
           </SettingRow>
         </div>
       </Card>
+
+      <StatementSection />
 
       <SpreadsheetSection />
 

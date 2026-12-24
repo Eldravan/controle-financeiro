@@ -37,6 +37,7 @@ import { SegmentedControl } from '@renderer/components/ui/Controls'
 import { useConfirm } from '@renderer/components/ui/ConfirmDialog'
 import { useToast } from '@renderer/components/ui/Toast'
 import { BenefitCreditModal, type BenefitCreditTarget } from '@renderer/features/contas/BenefitCreditModal'
+import { ImportStatementButton } from '@renderer/features/importar/ImportStatement'
 import { useMovementModal } from './MovementModal'
 import { SettleModal } from './SettleModal'
 
@@ -220,9 +221,12 @@ export function TransactionsPage(): ReactNode {
             </div>
           )}
         </div>
-        <Button icon={<Plus className="h-4 w-4" />} onClick={() => openMovement()}>
-          Nova movimentação
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <ImportStatementButton />
+          <Button icon={<Plus className="h-4 w-4" />} onClick={() => openMovement()}>
+            Nova movimentação
+          </Button>
+        </div>
       </div>
 
       {summary && (
