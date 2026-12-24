@@ -13,9 +13,11 @@ import { InvestmentService } from './investmentService'
 import { PatrimonyService } from './patrimonyService'
 import { PlanningService } from './planningService'
 import { ReportService } from './reportService'
+import { CategoryRuleService } from './categoryRuleService'
 import { CategoryService } from './categoryService'
 import { SettingsService } from './settingsService'
 import { SpreadsheetService } from './spreadsheetService'
+import { StatementService } from './statementService'
 import { TransactionService } from './transactionService'
 import { TransferService } from './transferService'
 
@@ -33,6 +35,8 @@ export interface Services {
   planning: PlanningService
   reports: ReportService
   spreadsheet: SpreadsheetService
+  categoryRules: CategoryRuleService
+  statements: StatementService
   profile: ProfileService
   movements: {
     list: (filter: MovementFilter) => MovementRow[]
@@ -60,6 +64,7 @@ export function createServices(
   const categories = new CategoryService(db)
   const transactions = new TransactionService(db)
   const transfers = new TransferService(db)
+  const categoryRules = new CategoryRuleService(db)
   return {
     today,
     profile: new ProfileService(db),
@@ -85,6 +90,8 @@ export function createServices(
       debts,
       investments
     }),
+    categoryRules,
+    statements: new StatementService(db, today, { accounts, cards, transactions, transfers, investments, rules: categoryRules }),
     movements: {
       list: (f) => movements.list(movementFilterSchema.parse(f)),
       summary: (f) => movements.summary(movementFilterSchema.parse(f))
