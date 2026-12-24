@@ -13,7 +13,7 @@ import { createInterface } from 'node:readline'
 import { Writable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { extractPdfText, type PdfLibrary, type PdfPage } from '../../src/shared/pdf/extractText.ts'
-import { maskCsv, Masker, maskOfx, maskPdf, maskSafely } from './mascara.ts'
+import { LeakError, maskCsv, Masker, maskOfx, maskPdf, maskSafely } from './mascara.ts'
 
 const PROJECT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const OUT = 'disfarcados'
@@ -53,11 +53,17 @@ async function main(): Promise<void> {
     } catch (err) {
       failed++
       // O erro original pode citar o arquivo ou o conteúdo: só aparece texto fixo.
-      console.log(`não deu: ${name} (${err instanceof Aviso ? err.message : 'arquivo que o programa não conseguiu ler'})`)
+      console.log(`não deu: ${name} (${err instanceof Aviso || err instanceof LeakError ? err.message : `erro ${errorKind(err)}`})`)
     }
   }
   console.log(`\nOs disfarçados estão na subpasta "${OUT}", junto dos originais. Abra e confira antes de mostrar.`)
   if (failed) process.exitCode = 1
+}
+
+/** Só o tipo do erro: a mensagem poderia citar o conteúdo. */
+function errorKind(err: unknown): string {
+  const { name, code } = (err ?? {}) as { name?: unknown; code?: unknown }
+  return [name, code].filter((x) => typeof x === 'string' && /^[A-Za-z_]{1,40}$/.test(x)).join(' ') || 'desconhecido'
 }
 
 /** Arquivos da pasta e das subpastas, sem seguir atalhos nem voltar ao que já foi disfarçado. */

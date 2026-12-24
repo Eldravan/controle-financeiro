@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { describe, expect, it } from 'vitest'
-import { leaks, maskCsv, Masker, maskOfx } from '../scripts/disfarcar/mascara.ts'
+import { describeLeak, leaks, maskCsv, Masker, maskOfx, maskSafely } from '../scripts/disfarcar/mascara.ts'
 import { parseOfx } from '../src/main/statements/ofx'
 import { buildPdf } from './pdfBuilder'
 
@@ -39,6 +39,17 @@ describe('Disfarce', () => {
     expect(after!.transactions[0]!.memo!.startsWith(after!.transactions[1]!.memo!)).toBe(true)
   })
 
+  it('os cabeçalhos do formato, em 1.x e 2.x, não são confundidos com vazamento', () => {
+    const xml = OFX.replace(/^[\s\S]*?(?=<OFX>)/, '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<?OFX OFXHEADER="200" VERSION="211" SECURITY="NONE" OLDFILEUID="NONE" NEWFILEUID="NONE"?>\n')
+      .replace('<SONRS>', '<SONRS><STATUS><CODE>0</CODE><SEVERITY>SUCCESS</SEVERITY></STATUS>')
+      .replaceAll('DEBIT', 'DIRECTDEBIT')
+    for (const text of [xml, OFX, xml.replace('?>\n<?OFX', '?><?OFX'), xml.replaceAll('\n', '\r\n')]) {
+      const out = maskSafely(text, (m) => maskOfx(text, m), new Masker()).text
+      expect(out).not.toContain('Zulmira')
+      expect(parseOfx(out)[0]!.transactions).toHaveLength(2)
+    }
+  })
+
   it('texto livre: nome, CPF, e-mail, telefone, cartão, endereço e símbolos estranhos', () => {
     const line = 'Olá, Belarmina Xisto · CPF 123.456.789-09 · bela@xisto.com · (11) 98765-4321 · 5555 4444 3333 2222 · Rua Ypê, 77 · \uE001\uE002'
     const out = new Masker().text(line)
@@ -58,9 +69,10 @@ describe('Disfarce', () => {
   })
 
   it('a conferência percebe se algo do original sobrar', () => {
-    expect(leaks('Quitanda Zulmira', 'xx ZULMIRA')).toBe(true)
-    expect(leaks('conta 1234567890', 'nn 1234567890')).toBe(true)
-    expect(leaks('Extrato da conta', 'Extrato da conta')).toBe(false)
+    expect(leaks('Quitanda Zulmira', 'xx ZULMIRA')).toEqual(['zulmira'])
+    expect(leaks('conta 1234567890', 'nn 1234567890')).toEqual(['1234567890'])
+    expect(leaks('Extrato da conta', 'Extrato da conta')).toEqual([])
+    expect(describeLeak('zulmira', '<MEMO>ZULMIRA')).toBe('sobrou uma palavra de 7 caracteres no campo MEMO')
   })
 
   it('o programa grava só o disfarçado e não mostra nada na tela', async () => {

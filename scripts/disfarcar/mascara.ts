@@ -146,6 +146,8 @@ function sameCase(model: string, word: string): string {
 /** Campos do OFX com valores fixos do padrão, sem nada pessoal. */
 const FIXED_TAGS = new Set(['TRNTYPE', 'CURDEF', 'CURSYM', 'LANGUAGE', 'SEVERITY', 'ACCTTYPE', 'CODE'])
 const ID_TAGS = /^(?:FITID|CORRECTFITID|ACCTID|BANKID|BRANCHID|CHECKNUM|REFNUM|TRNUID|SRVRTID|INTU\..*|FID)$/
+/** <?xml version="1.0" ...?> e <?OFX OFXHEADER="200" ...?>, só com os atributos do padrão. */
+const XML_HEADER = /<\?(?:xml|OFX)(?:\s+(?:version|encoding|standalone|OFXHEADER|SECURITY|OLDFILEUID|NEWFILEUID)=["'][A-Za-z0-9._-]{1,12}["'])*\s*\?>/gi
 const HEADER_KEYS = /^(?:OFXHEADER|DATA|VERSION|SECURITY|ENCODING|CHARSET|COMPRESSION)$/
 
 export function maskOfx(text: string, m: Masker): string {
@@ -157,7 +159,7 @@ export function maskOfx(text: string, m: Masker): string {
     .map((line) => {
       const kv = /^([A-Z]+)\s*:\s*([A-Za-z0-9._-]{1,20})\s*$/.exec(line)
       if (kv && HEADER_KEYS.test(kv[1]!)) return line
-      if (/^<\?(?:xml|OFX)(?:\s+(?:version|encoding|standalone|OFXHEADER|VERSION|SECURITY)="[A-Za-z0-9._-]{1,12}")*\s*\?>$/.test(line.trim())) return line
+      if (line.trim() !== '' && line.replace(XML_HEADER, '').trim() === '') return line
       return m.text(line)
     })
     .join('')
@@ -195,25 +197,44 @@ export function maskPdf(pages: PdfPage[], m: Masker): string {
 
 /* ------------------------------------------------------------------ Conferência */
 
-/** Alguma palavra ou número comprido do original sobrou no disfarçado? */
-export function leaks(original: string, masked: string): boolean {
-  const pieces = (s: string): Set<string> => {
-    const words = (plain(s).match(/\p{L}{6,}/gu) ?? []).filter((w) => !PALAVRAS.has(w) && !MESES.includes(w))
-    const numbers = (s.match(/\d{8,}/g) ?? []).filter((n) => !/^(?:19|20)\d{2}[01]\d[0-3]\d/.test(n) && !/^0+$/.test(n))
-    return new Set([...words, ...numbers])
-  }
-  // Nomes de campos do OFX (<BANKTRANLIST>) são do formato, não do usuário.
-  const clean = (s: string): string => s.replace(/<\/?[A-Z][A-Z0-9.]{1,31}>/gi, ' ').replace(/^[A-Z]+:/gm, ' ')
-  const before = pieces(clean(original))
-  return [...pieces(clean(masked))].some((p) => before.has(p) && !/^(?:ofxsgml|usascii|unicode|payment|directdebit|checking|savings|deposit|directdep|creditline)$/.test(p))
+/** Partes do OFX que são do formato e ficam iguais de propósito. */
+const FIXED_PARTS = [
+  XML_HEADER,
+  new RegExp(`<(?:${[...FIXED_TAGS].join('|')})>\\s*[A-Z0-9_]{1,14}(?=\\s*(?:<|$))`, 'gi'),
+  /<\/?[A-Z][A-Z0-9.]{1,31}>/gi,
+  /^(?:OFXHEADER|DATA|VERSION|SECURITY|ENCODING|CHARSET|COMPRESSION)\s*:.*$/gm
+]
+
+function pieces(text: string): Set<string> {
+  const s = FIXED_PARTS.reduce((t, re) => t.replace(re, ' '), text)
+  const words = (plain(s).match(/\p{L}{6,}/gu) ?? []).filter((w) => !PALAVRAS.has(w) && !MESES.includes(w))
+  const numbers = (s.match(/\d{8,}/g) ?? []).filter((n) => !/^(?:19|20)\d{2}[01]\d[0-3]\d/.test(n) && !/^0+$/.test(n))
+  return new Set([...words, ...numbers])
 }
+
+/** Palavras e números compridos do original que sobraram no disfarçado. */
+export function leaks(original: string, masked: string): string[] {
+  const before = pieces(original)
+  return [...pieces(masked)].filter((p) => before.has(p))
+}
+
+/** Descreve o que sobrou sem mostrar: só o tipo, o tamanho e o campo. */
+export function describeLeak(piece: string, masked: string): string {
+  const tag = [...masked.matchAll(/<([A-Z][A-Z0-9.]{1,31})>([^<]*)/gi)].find((m) => plain(m[2]!).includes(piece))?.[1]
+  return `sobrou ${/^\d/.test(piece) ? 'um número' : 'uma palavra'} de ${piece.length} caracteres${tag ? ` no campo ${tag}` : ''}`
+}
+
+export class LeakError extends Error {}
 
 /** Disfarça e confere. Se um sorteio coincidir com algo do original, sorteia de novo. */
 export function maskSafely(original: string, mask: (m: Masker) => string, m: Masker): { text: string; masker: Masker } {
+  let reason = ''
   for (let i = 0; i < 20; i++) {
     const text = mask(m)
-    if (!leaks(original, text)) return { text, masker: m }
+    const found = leaks(original, text)
+    if (found.length === 0) return { text, masker: m }
+    reason = describeLeak(found[0]!, text)
     m = new Masker()
   }
-  throw new Error('conferencia')
+  throw new LeakError(reason)
 }
