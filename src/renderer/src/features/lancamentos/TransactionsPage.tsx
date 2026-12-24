@@ -134,6 +134,8 @@ export function TransactionsPage(): ReactNode {
         ) : (
           <>Excluir a compra "{row.description}"? Ela será removida da fatura. Esta ação não pode ser desfeita.</>
         )
+      ) : row.source === 'estorno_cartao' ? (
+        <>Excluir o estorno "{row.description}"? A fatura volta a cobrar esse valor.</>
       ) : row.source === 'pagamento_fatura' ? (
         <>Excluir este pagamento de fatura? O valor volta para a conta {row.account.name} e a fatura fica em aberto de novo.</>
       ) : row.source === 'investimento' ? (
@@ -154,6 +156,7 @@ export function TransactionsPage(): ReactNode {
     try {
       if (row.source === 'transferencia') await call('transfers:delete', { id: row.id })
       else if (row.source === 'cartao') await call('purchases:delete', { id: row.purchaseId })
+      else if (row.source === 'estorno_cartao') await call('invoices:deleteCredit', { id: row.id })
       else if (row.source === 'pagamento_fatura') await call('invoices:deletePayment', { id: row.id })
       else if (row.source === 'pagamento_divida') await call('debts:deletePayment', { id: row.id })
       else if (row.source === 'investimento') await call('investments:deleteTransaction', { id: row.id })
@@ -175,7 +178,7 @@ export function TransactionsPage(): ReactNode {
       }
       return
     }
-    if (row.source === 'pagamento_fatura' || row.source === 'pagamento_divida' || row.source === 'investimento') return
+    if (row.source === 'estorno_cartao' || row.source === 'pagamento_fatura' || row.source === 'pagamento_divida' || row.source === 'investimento') return
     if (row.source === 'transferencia' || row.kind === 'receita' || row.kind === 'despesa') {
       openMovement({ edit: row })
     } else if (row.kind === 'credito_beneficio' && row.account) {
@@ -362,7 +365,7 @@ export function TransactionsPage(): ReactNode {
                         <AccountDot color={row.toAccount.color} />
                         {row.toAccount.name}
                       </span>
-                    ) : row.source === 'cartao' ? (
+                    ) : row.source === 'cartao' || row.source === 'estorno_cartao' ? (
                       <span className="flex items-center gap-1.5 whitespace-nowrap">
                         <CreditCard className="h-3.5 w-3.5" style={{ color: row.card.color }} />
                         {row.card.name}
@@ -440,6 +443,21 @@ function RowDescription({ row }: { row: MovementRow }): ReactNode {
           <div className="truncate text-xs text-slate-500 dark:text-slate-400">
             {row.category.name} · compra em {formatDateBR(row.purchaseDate)}
             {row.paidInstallmentsBefore > 0 && ` · ${row.paidInstallmentsBefore} de ${row.installmentCount} pagas antes do app`}
+          </div>
+        </div>
+      </div>
+    )
+  }
+  if (row.source === 'estorno_cartao') {
+    return (
+      <div className="flex items-center gap-3">
+        <CategoryIcon icon={row.category.icon} color={row.category.color} />
+        <div className="min-w-0">
+          <div className="truncate font-medium" title={row.notes ?? undefined}>
+            {row.description}
+          </div>
+          <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+            {row.category.name} · estorno em {formatDateBR(row.creditDate)}
           </div>
         </div>
       </div>
@@ -537,6 +555,7 @@ function RowDescription({ row }: { row: MovementRow }): ReactNode {
 function RowStatus({ row, today }: { row: MovementRow; today: string }): ReactNode {
   if (row.source === 'transferencia') return <Badge tone="blue">Transferência</Badge>
   if (row.source === 'cartao') return <Badge tone="violet">Fatura {formatMonthLabel(row.invoiceMonth).slice(0, 3).toLowerCase()}/{row.invoiceMonth.slice(2, 4)}</Badge>
+  if (row.source === 'estorno_cartao') return <Badge tone="green">Estorno</Badge>
   if (row.source === 'pagamento_fatura') return <Badge tone="violet">Fatura paga</Badge>
   if (row.source === 'pagamento_divida') return <Badge tone="slate">Pago</Badge>
   if (row.source === 'investimento') return <Badge tone="green">{row.direction === 'aplicacao' ? 'Aplicação' : 'Resgate'}</Badge>
@@ -556,6 +575,7 @@ function RowStatus({ row, today }: { row: MovementRow; today: string }): ReactNo
 
 function amountClass(row: MovementRow): string {
   if (row.source === 'transferencia' || row.source === 'pagamento_fatura' || row.source === 'investimento') return 'text-info'
+  if (row.source === 'estorno_cartao') return 'text-receita'
   if (row.source === 'cartao' || row.source === 'pagamento_divida') return 'text-despesa'
   if (row.status === 'pendente') return 'text-slate-500 dark:text-slate-400'
   switch (row.kind) {
@@ -574,6 +594,7 @@ function signedAmount(row: MovementRow, money: (c: number) => string): string {
   if (row.source === 'investimento') return row.direction === 'aplicacao' ? `→ ${money(row.amountCents)}` : `← ${money(row.amountCents)}`
   if (row.source === 'transferencia' || row.source === 'pagamento_fatura') return money(row.amountCents)
   if (row.source === 'cartao' || row.source === 'pagamento_divida' || row.kind === 'despesa') return `− ${money(row.amountCents)}`
+  if (row.source === 'estorno_cartao') return `+ ${money(row.amountCents)}`
   if (row.kind === 'ajuste') return row.amountCents >= 0 ? `+ ${money(row.amountCents)}` : `− ${money(-row.amountCents)}`
   return `+ ${money(row.amountCents)}`
 }

@@ -26,6 +26,7 @@ import {
   cardInputSchema,
   cardUpdateSchema,
   invoiceIdSchema,
+  invoiceCreditSchema,
   invoicePaymentSchema,
   purchaseInputSchema,
   purchaseUpdateSchema
@@ -138,6 +139,8 @@ export function registerIpcHandlers(services: Services, hooks: IpcHooks = {}): v
   handle('purchases:delete', idInputSchema, ({ id }) => s.cards.deletePurchase(id))
   handle('invoices:pay', invoicePaymentSchema, (input) => ({ id: s.cards.payInvoice(input) }))
   handle('invoices:deletePayment', idInputSchema, ({ id }) => s.cards.deletePayment(id))
+  handle('invoices:createCredit', invoiceCreditSchema, (input) => s.cards.createCredit(input))
+  handle('invoices:deleteCredit', idInputSchema, ({ id }) => s.cards.deleteCredit(id))
 
   // Dívidas
   handle('debts:list', noInput, () => s.debts.list())

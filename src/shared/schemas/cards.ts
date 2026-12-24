@@ -26,7 +26,13 @@ export interface InvoiceView {
   referenceMonth: string
   closingDate: string
   dueDate: string
+  /** Valor a pagar: compras − estornos − crédito da fatura anterior. */
   totalCents: number
+  /** Soma das parcelas, antes dos estornos. */
+  purchasesCents: number
+  creditsCents: number
+  /** Crédito que sobrou da fatura anterior e abateu desta. */
+  carriedCents: number
   paidCents: number
   remainingCents: number
   status: InvoiceStatus
@@ -135,9 +141,37 @@ export interface InvoicePaymentView {
   date: string
 }
 
+/** Estorno ou desconto lançado na fatura. */
+export interface InvoiceCreditView {
+  id: number
+  description: string
+  amountCents: number
+  date: string
+  notes: string | null
+  categoryId: number
+  categoryName: string
+  categoryColor: string
+  categoryIcon: string
+}
+
+export const invoiceCreditSchema = z
+  .object({
+    cardId: idSchema,
+    description: requiredText(120, 'a descrição'),
+    amountCents: positiveCentsSchema,
+    categoryId: idSchema,
+    date: isoDateSchema,
+    /** Fatura em que o estorno aparece. Se omitido, é calculada pela data. */
+    invoiceMonth: monthKeySchema.nullish().transform((v) => v ?? null),
+    notes: optionalText(500)
+  })
+  .strict()
+export type InvoiceCreditInput = z.input<typeof invoiceCreditSchema>
+
 export interface InvoiceDetail {
   invoice: InvoiceView
   items: InvoiceItem[]
+  credits: InvoiceCreditView[]
   payments: InvoicePaymentView[]
 }
 

@@ -251,6 +251,11 @@ export class Importer {
       `SELECT p.date, p.amount_cents, i.card_id, i.reference_month FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id`
     ))
       dupInvoicePay.add(`${p.date}|${p.amount_cents}|${p.card_id}|${p.reference_month}`)
+    const dupCredit = new Multiset()
+    for (const k of all<{ date: string; amount_cents: number; description: string; card_id: number }>(
+      `SELECT k.date, k.amount_cents, k.description, i.card_id FROM invoice_credits k JOIN invoices i ON i.id = k.invoice_id`
+    ))
+      dupCredit.add(`${k.date}|${k.amount_cents}|${norm(k.description)}|${k.card_id}`)
     const dupDebtPay = new Multiset()
     for (const p of all<{ date: string; amount_cents: number; debt_id: number }>(`SELECT date, amount_cents, debt_id FROM debt_payments`))
       dupDebtPay.add(`${p.date}|${p.amount_cents}|${p.debt_id}`)
@@ -656,6 +661,35 @@ export class Importer {
 
     events.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.seq - b.seq))
     for (const e of events) e.run()
+
+    /* --- Estornos no cartão: depois dos pagamentos, porque o estorno pode ter vindo numa fatura já paga --- */
+    for (const r of this.validRows('estornos')) {
+      const v = r.values
+      const cardId = ref('estornos', r, 'cartao', cards)
+      const categoryId = category('estornos', r, s(v, 'categoria')!, 'despesa')
+      if (cardId == null || categoryId == null) continue
+      const date = s(v, 'data')!
+      const amount = n(v, 'valor')!
+      const desc = s(v, 'descricao')!
+      if (this.duplicate('estornos', r.row, dupCredit, `${date}|${amount}|${norm(desc)}|${cardId}`, `${brDate(date)} · ${desc} · ${formatBRL(amount)} · ${s(v, 'cartao')}`))
+        continue
+      const ok = this.attempt(
+        'estornos',
+        r.row,
+        { description: 'descricao', amountCents: 'valor', invoiceMonth: 'fatura', notes: 'observacoes', date: 'data' },
+        () =>
+          this.svc.cards.createCredit({
+            cardId,
+            description: desc,
+            amountCents: amount,
+            categoryId,
+            date,
+            invoiceMonth: s(v, 'fatura'),
+            notes: s(v, 'observacoes')
+          })
+      )
+      if (ok != null) this.created('estornos')
+    }
 
     /* --- Arquivar o que veio arquivado (só no fim, com tudo lançado) --- */
     for (const a of toArchive) this.attempt(a.sheet, a.row, {}, a.run)

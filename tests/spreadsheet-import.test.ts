@@ -75,7 +75,9 @@ function populated() {
   // Compra em andamento antes do app: 10x com 4 já pagas.
   s.cards.createPurchase(purchase(c.id, s.categoryId('Tecnologia'), { description: 'Geladeira', totalCents: 250_000, installmentCount: 10, purchaseDate: '2026-08-20', paidInstallmentsBefore: 4 }))
   const inv = s.cards.listInvoices(c.id).find((i) => i.referenceMonth === '2027-01')!
-  s.cards.payInvoice({ invoiceId: inv.id, accountId: nubank.id, amountCents: 30_000, date: '2026-12-08' })
+  s.cards.payInvoice({ invoiceId: inv.id, accountId: nubank.id, amountCents: inv.totalCents, date: '2026-12-08' })
+  // Estorno numa fatura já paga: a sobra passa para a fatura seguinte.
+  s.cards.createCredit({ cardId: c.id, description: 'Estorno TV', amountCents: 8_000, categoryId: s.categoryId('Tecnologia'), date: '2026-12-10', invoiceMonth: '2027-01', notes: 'avaria' })
 
   const debt = s.debts.create({
     name: 'Empréstimo',

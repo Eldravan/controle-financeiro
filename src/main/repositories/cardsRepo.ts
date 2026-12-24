@@ -1,5 +1,5 @@
 import type { Db } from '../db/connection'
-import type { InvoiceItem, InvoicePaymentView } from '@shared/schemas/cards'
+import type { InvoiceCreditView, InvoiceItem, InvoicePaymentView } from '@shared/schemas/cards'
 
 export interface CardRow {
   id: number
@@ -19,9 +19,24 @@ export interface InvoiceRow {
   reference_month: string
   closing_date: string
   due_date: string
+  /** Valor a pagar: compras − estornos − crédito que veio da fatura anterior (nunca negativo). */
   total_cents: number
   paid_cents: number
   installment_count: number
+  /** Soma das parcelas, antes dos estornos. */
+  purchases_cents: number
+  credits_cents: number
+  /** Crédito que sobrou das faturas anteriores e abateu desta. */
+  carried_cents: number
+}
+
+export interface CreditRecord {
+  invoiceId: number
+  categoryId: number
+  description: string
+  amountCents: number
+  date: string
+  notes: string | null
 }
 
 export interface PurchaseRow {
@@ -61,10 +76,30 @@ export interface PurchaseRecord {
 
 const INVOICE_SELECT = `
   SELECT i.*,
-         COALESCE((SELECT SUM(amount_cents) FROM installments WHERE invoice_id = i.id), 0) AS total_cents,
+         COALESCE((SELECT SUM(amount_cents) FROM installments WHERE invoice_id = i.id), 0) AS purchases_cents,
+         COALESCE((SELECT SUM(amount_cents) FROM invoice_credits WHERE invoice_id = i.id), 0) AS credits_cents,
          COALESCE((SELECT SUM(amount_cents) FROM invoice_payments WHERE invoice_id = i.id), 0) AS paid_cents,
          (SELECT COUNT(*) FROM installments WHERE invoice_id = i.id) AS installment_count
     FROM invoices i`
+
+type RawInvoice = Omit<InvoiceRow, 'total_cents' | 'carried_cents'>
+
+/**
+ * Total de cada fatura, em ordem de mês. Estornos abatem a fatura em que foram
+ * lançados; se sobrar crédito (estorno maior que a fatura, ou estorno numa fatura
+ * já paga), a sobra passa para a fatura seguinte.
+ */
+export function withTotals(rows: RawInvoice[]): InvoiceRow[] {
+  let carry = 0
+  return rows.map((r) => {
+    const net = r.purchases_cents - r.credits_cents
+    const total = Math.max(0, net - carry)
+    const carried = Math.min(carry, Math.max(0, net))
+    // Só sobra crédito por causa de estorno: sem estorno, pagamento nunca passa do total.
+    carry = Math.max(0, carry - net) + Math.max(0, r.paid_cents - total)
+    return { ...r, total_cents: total, carried_cents: carried }
+  })
+}
 
 /** Persistência de cartões, faturas, compras, parcelas e pagamentos de fatura. */
 export class CardsRepo {
@@ -105,17 +140,19 @@ export class CardsRepo {
 
   /* Faturas */
   listInvoices(cardId: number): InvoiceRow[] {
-    return this.db.prepare(`${INVOICE_SELECT} WHERE i.card_id = ? ORDER BY i.reference_month`).all(cardId) as unknown as InvoiceRow[]
+    return withTotals(
+      this.db.prepare(`${INVOICE_SELECT} WHERE i.card_id = ? ORDER BY i.reference_month`).all(cardId) as unknown as RawInvoice[]
+    )
   }
   findInvoice(id: number): InvoiceRow | null {
-    return (this.db.prepare(`${INVOICE_SELECT} WHERE i.id = ?`).get(id) as unknown as InvoiceRow | undefined) ?? null
+    const row = this.db.prepare('SELECT card_id FROM invoices WHERE id = ?').get(id) as { card_id: number } | undefined
+    return row ? (this.listInvoices(row.card_id).find((i) => i.id === id) ?? null) : null
   }
   findInvoiceByMonth(cardId: number, month: string): InvoiceRow | null {
-    return (
-      (this.db.prepare(`${INVOICE_SELECT} WHERE i.card_id = ? AND i.reference_month = ?`).get(cardId, month) as unknown as
-        | InvoiceRow
-        | undefined) ?? null
-    )
+    const row = this.db.prepare('SELECT id FROM invoices WHERE card_id = ? AND reference_month = ?').get(cardId, month) as
+      | { id: number }
+      | undefined
+    return row ? this.findInvoice(row.id) : null
   }
   insertInvoice(cardId: number, month: string, closingDate: string, dueDate: string): number {
     return Number(
@@ -129,12 +166,13 @@ export class CardsRepo {
       .prepare(`UPDATE invoices SET closing_date = ?, due_date = ?, updated_at = datetime('now') WHERE id = ?`)
       .run(closingDate, dueDate, id)
   }
-  /** Remove faturas sem parcelas e sem pagamentos (ficam vazias após editar/excluir compras). */
+  /** Remove faturas sem parcelas, estornos e pagamentos (ficam vazias após editar/excluir compras). */
   deleteEmptyInvoices(cardId: number): void {
     this.db
       .prepare(
         `DELETE FROM invoices WHERE card_id = ?
            AND NOT EXISTS (SELECT 1 FROM installments WHERE invoice_id = invoices.id)
+           AND NOT EXISTS (SELECT 1 FROM invoice_credits WHERE invoice_id = invoices.id)
            AND NOT EXISTS (SELECT 1 FROM invoice_payments WHERE invoice_id = invoices.id)`
       )
       .run(cardId)
@@ -219,6 +257,49 @@ export class CardsRepo {
     return this.db
       .prepare('SELECT invoice_id, amount_cents FROM installments WHERE purchase_id = ? ORDER BY number')
       .all(purchaseId) as Array<{ invoice_id: number; amount_cents: number }>
+  }
+
+  /* Estornos (créditos na fatura) */
+  invoiceCredits(invoiceId: number): InvoiceCreditView[] {
+    const rows = this.db
+      .prepare(
+        `SELECT k.id, k.description, k.amount_cents, k.date, k.notes, k.category_id, c.name AS category_name,
+                c.color AS category_color, c.icon AS category_icon
+           FROM invoice_credits k JOIN categories c ON c.id = k.category_id
+          WHERE k.invoice_id = ? ORDER BY k.date, k.id`
+      )
+      .all(invoiceId) as Array<Record<string, string | number | null>>
+    return rows.map((r) => ({
+      id: r.id as number,
+      description: r.description as string,
+      amountCents: r.amount_cents as number,
+      date: r.date as string,
+      notes: r.notes as string | null,
+      categoryId: r.category_id as number,
+      categoryName: r.category_name as string,
+      categoryColor: r.category_color as string,
+      categoryIcon: r.category_icon as string
+    }))
+  }
+  creditCount(cardId: number): number {
+    return (
+      this.db
+        .prepare('SELECT COUNT(*) AS n FROM invoice_credits k JOIN invoices i ON i.id = k.invoice_id WHERE i.card_id = ?')
+        .get(cardId) as { n: number }
+    ).n
+  }
+  findCredit(id: number): { id: number; invoice_id: number } | null {
+    return (this.db.prepare('SELECT id, invoice_id FROM invoice_credits WHERE id = ?').get(id) as { id: number; invoice_id: number } | undefined) ?? null
+  }
+  insertCredit(c: CreditRecord): number {
+    return Number(
+      this.db
+        .prepare('INSERT INTO invoice_credits (invoice_id, category_id, description, amount_cents, date, notes) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(c.invoiceId, c.categoryId, c.description, c.amountCents, c.date, c.notes).lastInsertRowid
+    )
+  }
+  deleteCredit(id: number): void {
+    this.db.prepare('DELETE FROM invoice_credits WHERE id = ?').run(id)
   }
 
   /* Pagamentos de fatura */

@@ -25,6 +25,7 @@ import type {
   CardInput,
   CardView,
   InvoiceDetail,
+  InvoiceCreditInput,
   InvoicePaymentInput,
   InvoiceView,
   PurchaseInput,
@@ -107,6 +108,8 @@ export interface IpcContract {
   'purchases:delete': { input: Id; output: void }
   'invoices:pay': { input: InvoicePaymentInput; output: Id }
   'invoices:deletePayment': { input: Id; output: void }
+  'invoices:createCredit': { input: InvoiceCreditInput; output: number }
+  'invoices:deleteCredit': { input: Id; output: void }
 
   'debts:list': { input: void; output: DebtView[] }
   'debts:summary': { input: void; output: DebtsSummary }
@@ -202,6 +205,8 @@ export const IPC_CHANNELS = [
   'purchases:delete',
   'invoices:pay',
   'invoices:deletePayment',
+  'invoices:createCredit',
+  'invoices:deleteCredit',
   'debts:list',
   'debts:summary',
   'debts:create',

@@ -403,6 +403,26 @@ export class SpreadsheetService {
         ORDER BY p.date, p.id`
     ).map((p) => [date(p.date), cardNames.get(p.card_id), month(p.reference_month), accountNames.get(p.account_id), money(p.amount_cents)])
 
+    rows.estornos = all<{
+      date: string
+      card_id: number
+      description: string
+      amount_cents: number
+      category_id: number
+      reference_month: string
+      notes: string | null
+    }>(
+      `SELECT k.*, i.card_id, i.reference_month FROM invoice_credits k JOIN invoices i ON i.id = k.invoice_id ORDER BY k.date, k.id`
+    ).map((k) => [
+      date(k.date),
+      cardNames.get(k.card_id),
+      k.description,
+      money(k.amount_cents),
+      categoryName.get(k.category_id) ?? null,
+      month(k.reference_month),
+      blank(k.notes)
+    ])
+
     rows.dividas = debts.map((d) => [
       debtNames.get(d.id),
       money(d.original_amount_cents),

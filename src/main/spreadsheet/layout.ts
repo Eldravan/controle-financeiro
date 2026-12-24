@@ -94,6 +94,7 @@ export type SheetKey =
   | 'compras'
   | 'transferencias'
   | 'pagamentosFatura'
+  | 'estornos'
   | 'dividas'
   | 'pagamentosDivida'
   | 'investimentos'
@@ -239,6 +240,23 @@ export const SHEETS: SheetDef[] = [
     example: [d('2027-01-10'), 'Nubank Roxinho', d('2027-01-01'), 'Nubank', 300]
   },
   {
+    key: 'estornos',
+    name: 'Estornos no cartão',
+    color: '7C5CFF',
+    banner:
+      'ESTORNOS NO CARTÃO — dinheiro que a loja ou o banco devolveu na fatura. Diminui a fatura e o gasto da categoria. NÃO é receita.',
+    columns: [
+      req({ key: 'data', header: 'Data do estorno', required: true, type: 'date', width: 15, note: 'Dia em que o estorno apareceu (DD/MM/AAAA).' }),
+      req(text('cartao', 'Cartão', 20, 'Cartão que recebeu o estorno (lista da aba Cartões).', { list: { sheet: 'cartoes' } })),
+      req(text('descricao', 'Descrição', 26, 'O que foi estornado.', { maxLength: 120 })),
+      req({ key: 'valor', header: 'Valor estornado', required: true, type: 'money', width: 15, note: 'Valor positivo. Ex.: 80,00' }),
+      req(text('categoria', 'Categoria', 20, 'A mesma categoria da compra estornada (lista da aba Categorias).', { list: { sheet: 'categorias' } })),
+      { key: 'fatura', header: 'Fatura (mês)', required: false, type: 'month', width: 13, note: 'Opcional (MM/AAAA). Mês de VENCIMENTO da fatura em que o estorno aparece.\nEm branco, o app calcula pela data.' },
+      text('observacoes', 'Observações', 26, 'Opcional.', { maxLength: 500 })
+    ],
+    example: [d('2026-12-08'), 'Nubank Roxinho', 'Estorno da camiseta', 80, 'Vestuário', null, null]
+  },
+  {
     key: 'dividas',
     name: 'Dívidas',
     color: 'E5484D',
@@ -345,6 +363,7 @@ export const FILL_ORDER: Array<{ sheet: SheetKey; when: string }> = [
   { sheet: 'compras', when: 'Compras no cartão de crédito.' },
   { sheet: 'transferencias', when: 'Dinheiro entre contas suas.' },
   { sheet: 'pagamentosFatura', when: 'Faturas de cartão que você pagou.' },
+  { sheet: 'estornos', when: 'Compras do cartão que foram devolvidas.' },
   { sheet: 'dividas', when: 'Se você tem dívidas ou financiamentos.' },
   { sheet: 'pagamentosDivida', when: 'Pagamentos dessas dívidas.' },
   { sheet: 'investimentos', when: 'Se você tem dinheiro investido.' },

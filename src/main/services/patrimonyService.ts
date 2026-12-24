@@ -91,12 +91,15 @@ export class PatrimonyService {
            COALESCE((SELECT SUM(it.amount_cents) FROM installments it
                        JOIN credit_card_purchases p ON p.id = it.purchase_id
                       WHERE p.card_id = c.id AND p.purchase_date <= ?), 0)
+         - COALESCE((SELECT SUM(k.amount_cents) FROM invoice_credits k
+                       JOIN invoices i ON i.id = k.invoice_id
+                      WHERE i.card_id = c.id AND k.date <= ?), 0)
          - COALESCE((SELECT SUM(ip.amount_cents) FROM invoice_payments ip
                        JOIN invoices i ON i.id = ip.invoice_id
                       WHERE i.card_id = c.id AND ip.date <= ?), 0) AS open
            FROM credit_cards c`
       )
-      .all(date, date) as Array<{ open: number }>
+      .all(date, date, date) as Array<{ open: number }>
     return rows.reduce((s, r) => s + Math.max(0, r.open), 0)
   }
 }

@@ -228,12 +228,14 @@ export class ReportService {
 
     const cardRows = this.db
       .prepare(
-        `SELECT c.id, c.name, c.color, SUM(it.amount_cents) AS total
-           FROM installments it
-           JOIN invoices i ON i.id = it.invoice_id
+        `SELECT c.id, c.name, c.color, SUM(x.amount_cents) AS total
+           FROM (SELECT invoice_id, amount_cents FROM installments
+                 UNION ALL
+                 SELECT invoice_id, -amount_cents FROM invoice_credits) x
+           JOIN invoices i ON i.id = x.invoice_id
            JOIN credit_cards c ON c.id = i.card_id
           WHERE i.due_date BETWEEN ? AND ?
-          GROUP BY c.id ORDER BY total DESC`
+          GROUP BY c.id HAVING SUM(x.amount_cents) > 0 ORDER BY total DESC`
       )
       .all(start, end) as Array<{ id: number; name: string; color: string; total: number }>
     const cardTotal = cardRows.reduce((s, r) => s + r.total, 0)

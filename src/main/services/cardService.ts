@@ -4,10 +4,12 @@ import { formatBRL } from '@shared/money'
 import { installmentPlan, invoiceDates, invoiceMonthForPurchase } from '@shared/cards'
 import {
   cardInputSchema,
+  invoiceCreditSchema,
   invoicePaymentSchema,
   purchaseInputSchema,
   type CardInput,
   type CardView,
+  type InvoiceCreditInput,
   type InvoiceDetail,
   type InvoicePaymentInput,
   type InvoiceView,
@@ -26,6 +28,7 @@ import { assertBalanceRules, requireAccount, requireActive, requireDateOnOrAfter
  * Regras contra dupla contagem:
  *  - A compra é a despesa. Cada parcela é reconhecida no mês da fatura em que é cobrada.
  *  - O pagamento da fatura só tira dinheiro da conta e liquida a obrigação: não é nova despesa.
+ *  - O estorno diminui a fatura e a despesa da categoria: não é receita.
  *  - O limite comprometido é tudo o que ainda não foi pago, inclusive parcelas futuras.
  */
 export class CardService {
@@ -96,6 +99,9 @@ export class CardService {
       throw new DomainError(
         `O cartão "${card.name}" tem compras registradas e não pode ser excluído. Você pode arquivá-lo depois de quitar as faturas.`
       )
+    }
+    if (this.repo.creditCount(id) > 0) {
+      throw new DomainError(`O cartão "${card.name}" tem estornos registrados e não pode ser excluído. Exclua os estornos antes.`)
     }
     transaction(this.db, () => this.repo.deleteCard(id))
   }
@@ -202,8 +208,48 @@ export class CardService {
     return {
       invoice: this.invoiceView(inv),
       items: this.repo.invoiceItems(invoiceId),
+      credits: this.repo.invoiceCredits(invoiceId),
       payments: this.repo.invoicePayments(invoiceId)
     }
+  }
+
+  /** Estorno ou desconto na fatura. Abate o total dela e a despesa da categoria. */
+  createCredit(input: InvoiceCreditInput): number {
+    const data = invoiceCreditSchema.parse(input)
+    const card = this.requireCard(data.cardId)
+    if (card.archived) throw new DomainError(`O cartão "${card.name}" está arquivado. Reative-o para registrar estornos.`)
+    const category = this.categories.find(data.categoryId)
+    if (!category) throw new DomainError('Categoria não encontrada.')
+    if (category.kind !== 'despesa') throw new DomainError('Escolha a categoria de despesa da compra que foi estornada.')
+    const automatic = invoiceMonthForPurchase(data.date, card.closing_day, card.due_day)
+    const month = data.invoiceMonth ?? automatic
+    const earliest = monthKeyOf(data.date)
+    const latest = addMonths(automatic, 12)
+    if (month < earliest || month > latest) {
+      throw new DomainError(
+        `O estorno deve cair entre ${formatMonthLabel(earliest)} e ${formatMonthLabel(latest)} (estorno em ${formatDateBR(data.date)}).`
+      )
+    }
+    return transaction(this.db, () =>
+      this.repo.insertCredit({
+        invoiceId: this.ensureInvoice(card, month),
+        categoryId: category.id,
+        description: data.description,
+        amountCents: data.amountCents,
+        date: data.date,
+        notes: data.notes
+      })
+    )
+  }
+
+  deleteCredit(id: number): void {
+    const credit = this.repo.findCredit(id)
+    if (!credit) throw new DomainError('Estorno não encontrado.')
+    const invoice = this.requireInvoice(credit.invoice_id)
+    transaction(this.db, () => {
+      this.repo.deleteCredit(id)
+      this.repo.deleteEmptyInvoices(invoice.card_id)
+    })
   }
 
   payInvoice(input: InvoicePaymentInput): number {
@@ -291,6 +337,9 @@ export class CardService {
       closingDate: i.closing_date,
       dueDate: i.due_date,
       totalCents: i.total_cents,
+      purchasesCents: i.purchases_cents,
+      creditsCents: i.credits_cents,
+      carriedCents: i.carried_cents,
       paidCents: i.paid_cents,
       remainingCents: remaining,
       status,

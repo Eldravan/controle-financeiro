@@ -45,6 +45,8 @@ const wants = (f: MovementFilter, type: MovementType): boolean => !f.types || f.
 
 const likeParam = (s: string): string => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 
+const sumAmount = (rows: Array<{ amountCents: number }>): number => rows.reduce((sum, row) => sum + row.amountCents, 0)
+
 /** Histórico unificado: lançamentos (receitas, despesas, créditos, ajustes) e transferências. */
 export class MovementsRepo {
   constructor(private readonly db: Db) {}
@@ -153,7 +155,7 @@ export class MovementsRepo {
       }
     }
 
-    if (wants(f, 'cartao') && !f.accountId && f.status !== 'pendente') rows.push(...this.cardRows(f))
+    if (wants(f, 'cartao') && !f.accountId && f.status !== 'pendente') rows.push(...this.cardRows(f), ...this.creditRows(f))
     if (wants(f, 'pagamento_fatura') && !f.categoryId && f.status !== 'pendente') rows.push(...this.invoicePaymentRows(f))
     if (wants(f, 'pagamento_divida') && !f.categoryId && !f.cardId && f.status !== 'pendente') rows.push(...this.debtPaymentRows(f))
     if (wants(f, 'investimento') && !f.categoryId && !f.cardId && f.status !== 'pendente') rows.push(...this.investmentRows(f))
@@ -205,7 +207,7 @@ export class MovementsRepo {
       pending_count: number
     }
     const tx = f.cardId ? { income: 0, expense: 0, benefit: 0, pending_income: 0, pending_expense: 0, pending_count: 0 } : r
-    const card = f.accountId ? 0 : this.cardRows(f).reduce((sum, row) => sum + row.amountCents, 0)
+    const card = f.accountId ? 0 : sumAmount(this.cardRows(f)) - sumAmount(this.creditRows(f))
     const debt =
       f.categoryId || f.cardId ? 0 : this.debtPaymentRows(f).reduce((sum, row) => sum + row.amountCents, 0)
     const inv = f.categoryId || f.cardId ? [] : this.investmentRows(f).filter((row) => row.account !== null)
@@ -272,6 +274,58 @@ export class MovementsRepo {
       installmentCount: r.installment_count as number,
       paidInstallmentsBefore: r.paid_installments_before as number,
       invoiceMonth: r.reference_month as string,
+      category: {
+        id: r.category_id as number,
+        name: r.category_name as string,
+        color: r.category_color as string,
+        icon: r.category_icon as string
+      },
+      card: { id: r.card_id as number, name: r.card_name as string, color: r.card_color as string }
+    }))
+  }
+
+  /** Estornos de cartão cujas faturas vencem no período. */
+  private creditRows(f: MovementFilter): Extract<MovementRow, { source: 'estorno_cartao' }>[] {
+    const where: string[] = ['1 = 1']
+    const params: Param[] = []
+    this.applyCommon(where, params, f, 'i', 'due_date')
+    if (f.cardId) {
+      where.push('i.card_id = ?')
+      params.push(f.cardId)
+    }
+    if (f.categoryId) {
+      where.push('k.category_id = ?')
+      params.push(f.categoryId)
+    }
+    if (f.search) {
+      where.push(
+        `(k.description LIKE ? ESCAPE '\\' OR k.notes LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\' OR cc.name LIKE ? ESCAPE '\\')`
+      )
+      const q = likeParam(f.search)
+      params.push(q, q, q, q)
+    }
+    const rows = this.db
+      .prepare(
+        `SELECT k.id, k.description, k.amount_cents, k.date, k.notes, i.due_date, i.reference_month,
+                c.id AS category_id, c.name AS category_name, c.color AS category_color, c.icon AS category_icon,
+                cc.id AS card_id, cc.name AS card_name, cc.color AS card_color
+           FROM invoice_credits k
+           JOIN invoices i ON i.id = k.invoice_id
+           JOIN credit_cards cc ON cc.id = i.card_id
+           JOIN categories c ON c.id = k.category_id
+          WHERE ${where.join(' AND ')}`
+      )
+      .all(...params) as Array<Record<string, string | number | null>>
+    return rows.map((r) => ({
+      source: 'estorno_cartao',
+      id: r.id as number,
+      kind: 'estorno_cartao',
+      description: r.description as string,
+      amountCents: r.amount_cents as number,
+      date: r.due_date as string,
+      creditDate: r.date as string,
+      invoiceMonth: r.reference_month as string,
+      notes: r.notes as string | null,
       category: {
         id: r.category_id as number,
         name: r.category_name as string,
