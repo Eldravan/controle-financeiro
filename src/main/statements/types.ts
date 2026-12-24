@@ -5,6 +5,8 @@
  * Formato de data, de número e idioma do arquivo ficam DENTRO do leitor.
  */
 
+import type { StatementDocument } from './document'
+
 /** O que o leitor conseguiu reconhecer na linha, pelo texto do banco. */
 export type LineHint =
   | 'compra'
@@ -52,15 +54,10 @@ export interface ParsedStatement {
   lines: StatementLine[]
 }
 
-export interface StatementFile {
-  fileName: string
-  bytes: Uint8Array
-}
-
 export interface StatementReader {
   id: string
   label: string
   /** Decide pelo conteúdo do arquivo, nunca pelo nome ou pela extensão. */
-  recognizes(file: StatementFile): boolean | Promise<boolean>
-  read(file: StatementFile): ParsedStatement | Promise<ParsedStatement>
+  recognizes(doc: StatementDocument): boolean
+  read(doc: StatementDocument): ParsedStatement
 }

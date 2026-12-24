@@ -12,6 +12,7 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "paths": { "@shared/*": ["./src/shared/*"] }
   },
   "include": [
@@ -19,6 +20,7 @@
     "src/preload/**/*",
     "src/shared/**/*",
     "tests/**/*",
+    "scripts/**/*.ts",
     "electron.vite.config.mts",
     "vitest.config.mts"
   ]

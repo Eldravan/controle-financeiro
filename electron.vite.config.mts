@@ -19,6 +19,15 @@ export default defineConfig({
         '@renderer': fileURLToPath(new URL('./src/renderer/src', import.meta.url))
       }
     },
-    plugins: [react(), tailwindcss()]
+    plugins: [react(), tailwindcss()],
+    build: {
+      rollupOptions: {
+        input: {
+          index: fileURLToPath(new URL('./src/renderer/index.html', import.meta.url)),
+          // Janela isolada que lê PDFs.
+          pdf: fileURLToPath(new URL('./src/renderer/pdf.html', import.meta.url))
+        }
+      }
+    }
   }
 })
